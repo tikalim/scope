@@ -1,0 +1,31 @@
+[project]
+name = "scope"
+description = "SCOPE : contrats, catalogue de services managés et rentabilité (plateforme sœur de Bleuet)"
+requires-python = ">=3.12"
+license = "LicenseRef-SCOPE-Proprietary"
+version = "0.1.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning:starlette.*"]
+
+[tool.ruff]
+line-length = 150
+target-version = "py312"
+extend-exclude = ["static"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, bugbear, sécurité (bandit), imports, modernisation, compréhensions, simplifications,
+# performances, journalisation, exceptions trop larges, print, noqa inutiles (mêmes règles que Bleuet)
+select = ["E", "F", "W", "B", "S", "I", "UP", "C4", "PIE", "SIM", "PERF", "LOG", "BLE", "T20", "RUF100"]
+ignore = ["E501", "S101", "B008", "SIM118", "PERF401"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B", "BLE", "T20"]
+"scripts/*" = ["S", "T20", "BLE"]
+"app/cli.py" = ["T20"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "scripts", "static"]

@@ -1,0 +1,53 @@
+# SCOPE
+
+**S**ervice **C**ontracts, **O**ffers & **P**rofitability **E**ngine : la plateforme de gestion client de la division
+Cyberdéfense. Elle détient les contrats et le catalogue des services managés, et calculera leur seuil de rentabilité à
+partir des mesures de Bleuet. C'est une plateforme sœur de Bleuet, développée avec les mêmes règles.
+
+Le cadrage complet (décisions, formules, plan par lots) est dans le document « Cadrage — plateforme de gestion client,
+contrats et rentabilité ».
+
+## État : lot 1 (socle et référentiel)
+
+| Lot | Contenu | État |
+|---|---|---|
+| 1 | Socle (authentification locale + TOTP, rôles, audit), clients, catalogue (constructeur de champs, tarifs, versions, coûts prévisionnels, grille, export / import), contrats (versions, avenants, prix, mise en vigueur, résiliation) | **livré** |
+| 2 | Reprise des contrats de Bleuet, copie du contrat poussée vers Bleuet, double lecture d'un mois | à faire |
+| 3 | Réception des relevés quotidiens de Bleuet (`POST /api/mesures/v1`), écarts souscrit / mesuré | à faire |
+| 4 | Référentiel de coûts, répartition des coûts fixes, coût de revient, seuil, point mort, clôture mensuelle | à faire |
+| 5 | Tableaux de bord, simulation d'offre, prévisions, fiche d'offre PDF | à faire |
+
+## Démarrage rapide (développement)
+
+```bash
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+export SCOPE_DATA_DIR=/tmp/scope SCOPE_COOKIE_SECURE=false SCOPE_MASTER_KEY=$(python -m app.cli gen-key)
+python -m app.cli demo                       # catalogue, clients et contrats FICTIFS
+python -m app.cli create-admin prenom.nom    # mot de passe temporaire affiché une fois
+uvicorn app.main:app --port 8000
+```
+
+Première connexion : mot de passe temporaire, enrôlement TOTP (application d'authentification), puis nouveau mot de passe.
+
+## Production
+
+Voir [docs/installation.md](docs/installation.md) : Docker ou Podman, Caddy en façade (TLS), utilisateur 10001, système de
+fichiers en lecture seule, clé maître en secret, réseaux propres à SCOPE (jamais 192.168.250.32/28).
+
+## Validation
+
+```bash
+cd backend
+scripts/valider.sh            # ruff, ESLint, bandit, compose, suite SQLite (couverture ≥ 75 %), suite PostgreSQL
+scripts/valider.sh --sans-pg
+```
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md) : composants, flux, modèle de données, règles de sécurité
+- [docs/catalogue.md](docs/catalogue.md) : catalogue, constructeur de champs, tarification, contrats
+- [docs/installation.md](docs/installation.md) : installation et exploitation
+
+Licence propriétaire, usage interne seulement, © 2026 Tikal (voir [LICENSE](LICENSE)).

@@ -1,0 +1,13 @@
+# Dépendances directes de SCOPE, versions épinglées (mêmes versions que Bleuet). Le verrou complet, transitives et
+# empreintes comprises, est requirements.txt, régénéré par : pip-compile --generate-hashes --allow-unsafe requirements.in
+fastapi==0.143.3
+starlette==1.8.0
+uvicorn==0.54.0
+h11==0.16.0
+pydantic==2.14.1
+argon2-cffi==25.1.0
+pyotp==2.10.0
+segno==1.6.6
+cryptography==50.0.2
+psycopg[binary]==3.3.6    # PostgreSQL (facultatif : SCOPE_DATABASE_URL) ; pilote binaire autonome
+psycopg-pool==3.3.3

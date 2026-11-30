@@ -1,0 +1,38 @@
+{
+	admin off
+	auto_https off
+	servers {
+		protocols h1 h2
+	}
+}
+
+:8443 {
+	# Certificat de votre PKI (ou autosigné) : deploy/certs/scope.crt et deploy/certs/scope.key
+	tls /certs/scope.crt /certs/scope.key {
+		protocols tls1.2 tls1.3
+	}
+
+	# Jamais de compression sur les réponses qui portent un secret (jetons CSRF, mots de passe temporaires) : parade BREACH
+	@compressible not path /api/auth/* /api/admin/users*
+	encode @compressible zstd gzip
+
+	# Corps des requêtes plafonné à 2 Mo (même limite que l'application, BodyLimit dans backend/app/main.py)
+	request_body {
+		max_size 2MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+		-Via
+	}
+
+	reverse_proxy scope-app:8000 {
+		header_up -X-Forwarded-Host
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

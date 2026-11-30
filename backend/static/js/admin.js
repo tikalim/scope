@@ -1,0 +1,80 @@
+// Administration : comptes locaux (création, rôle, désactivation, réinitialisation) et journal d'audit.
+import { api } from './api.js';
+import { badge, button, clear, field, fmtDate, h, modal, select, table, toast } from './dom.js';
+import { can, showError, state } from './state.js';
+
+export async function viewAdmin(main) {
+  const parts = [h('h1', { text: 'Administration' })];
+  if (can('users.admin')) parts.push(await usersSection(main));
+  if (can('audit.read')) parts.push(await auditSection());
+  clear(main, parts);
+}
+
+const roles = () => Object.entries(state.meta.roles).map(([k, r]) => [k, r.libelle]);
+
+function showPassword(user, pw) {
+  const dlg = modal(`Mot de passe temporaire de ${user}`, h('div', { class: 'stack' },
+    h('p', { text: 'À transmettre par un canal sûr. Il ne sera plus affiché ; il devra être changé à la première connexion, avec l’enrôlement MFA.' }),
+    h('code', { class: 'secret', text: pw })), [button('J’ai noté le mot de passe', () => dlg.close(), 'primary')]);
+}
+
+async function usersSection(main) {
+  const { users } = await api('/api/admin/users');
+  const user = h('input', { maxlength: 64, placeholder: 'identifiant', autocomplete: 'off' });
+  const role = select(roles(), 'commerce');
+  return h('section', { class: 'card stack' }, h('h2', { text: 'Comptes' }),
+    h('div', { class: 'row' }, user, role, button('Créer le compte', async () => {
+      try {
+        const r = await api('/api/admin/users', { method: 'POST', body: { username: user.value, role: role.value } });
+        showPassword(r.user.username, r.temp_password);
+        await viewAdmin(main);
+      } catch (e) { showError(e); }
+    }, 'primary')),
+    table([
+      ['Compte', (u) => u.username],
+      ['Rôle', (u) => state.meta.roles[u.role]?.libelle || u.role],
+      ['État', (u) => [badge(u.active ? 'Actif' : 'Désactivé', u.active ? 'ok' : 'muted'), u.locked ? badge('Verrouillé', 'warn') : null,
+        !u.mfa_enabled ? badge('MFA à enrôler', 'warn') : null]],
+      ['Dernière connexion', (u) => fmtDate(u.last_login) || '—'],
+      ['', (u) => (u.username === state.me.username ? '' : h('div', { class: 'actions' },
+        button('Modifier', () => editUser(main, u), 'ghost small'),
+        button('Réinitialiser', async () => {
+          if (!window.confirm(`Réinitialiser le mot de passe et la MFA de ${u.username} ?`)) return;
+          try { const r = await api(`/api/admin/users/${u.id}/reset`, { method: 'POST' }); showPassword(u.username, r.temp_password); await viewAdmin(main); } catch (e) { showError(e); }
+        }, 'ghost small')))],
+    ], users));
+}
+
+function editUser(main, u) {
+  const role = select(roles(), u.role);
+  const active = h('input', { type: 'checkbox', checked: u.active });
+  const dlg = modal(`Compte ${u.username}`, h('div', { class: 'stack' }, field('Rôle', role), h('label', { class: 'check' }, active, 'Compte actif')), [
+    button('Annuler', () => dlg.close(), 'ghost'),
+    button('Enregistrer', async () => {
+      try {
+        await api(`/api/admin/users/${u.id}`, { method: 'PUT', body: { role: role.value, active: active.checked } });
+        dlg.close();
+        toast('Compte modifié');
+        await viewAdmin(main);
+      } catch (e) { showError(e); }
+    }, 'primary')]);
+}
+
+async function auditSection() {
+  const q = h('input', { maxlength: 100, placeholder: 'action ou compte' });
+  const box = h('div');
+  let items = [];
+  const load = async (more = false) => {
+    const before = more && items.length ? `&before=${items[items.length - 1].id}` : '';
+    const r = await api(`/api/audit?limit=100&q=${encodeURIComponent(q.value)}${before}`);
+    items = more ? items.concat(r.items) : r.items;
+    clear(box, table([
+      ['Date', (a) => fmtDate(a.ts)], ['Compte', (a) => a.username || ''], ['Action', (a) => h('code', { text: a.action })],
+      ['Résultat', (a) => badge(a.outcome, a.outcome === 'ok' ? 'ok' : 'warn')], ['Adresse', (a) => a.ip || ''],
+      ['Détail', (a) => h('span', { class: 'small', text: JSON.stringify(a.detail).slice(0, 200) })],
+    ], items, { empty: 'Aucune ligne' }), r.items.length === 100 ? button('Plus ancien', () => load(true).catch(showError), 'ghost') : null);
+  };
+  await load();
+  return h('section', { class: 'card stack' }, h('h2', { text: 'Journal d’audit' }),
+    h('div', { class: 'row' }, q, button('Filtrer', () => load().catch(showError))), box);
+}

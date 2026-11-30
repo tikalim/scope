@@ -1,0 +1,17 @@
+# Secrets et données : jamais versionnés
+deploy/secrets/*
+!deploy/secrets/.gitkeep
+deploy/certs/*
+!deploy/certs/.gitkeep
+.env
+*.db
+*.db-wal
+*.db-shm
+# Outillage
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+.venv/

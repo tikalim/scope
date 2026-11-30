@@ -1,0 +1,62 @@
+# Catalogue et contrats
+
+## Offres et versions
+
+- Un **service socle** se souscrit seul ; une **option** se rattache à un service et n'est valable qu'avec lui.
+- Chaque offre a des **versions** : brouillon (modifiable, un seul à la fois), publiée (figée, avec une date d'effet,
+  souscriptible), retirée de la vente (plus souscriptible, mais gardée par les contrats qui l'ont).
+- Changer un prix ou un paramètre, c'est publier une nouvelle version. Les contrats signés gardent la leur ; un avenant
+  les fait passer à la nouvelle. « Contrats concernés » liste les contrats à faire évoluer.
+
+## Constructeur de champs
+
+| Propriété | Règle |
+|---|---|
+| Code | minuscules, chiffres et `_`, 40 caractères, unique dans l'offre |
+| Type | entier, décimal, liste de choix, oui / non, durée en mois |
+| Bornes | nombres seulement, positives, minimum ≤ maximum |
+| Défaut | validé comme une saisie |
+| Quantité tarifée | un seul champ numérique par offre ; c'est la quantité que multiplient les modes unitaire, paliers et tranches |
+| Mesure de Bleuet | champ numérique seulement ; écart toléré (10 % par défaut) avant alerte de dépassement (lot 3) |
+
+Le serveur construit le validateur de chaque ligne de contrat à partir de ce schéma : rien n'est accepté hors bornes,
+hors liste ou d'un type inattendu.
+
+## Tarification
+
+Montants en centimes HT, quantités décimales exactes, arrondi au centime (moitié vers le haut) une fois par ligne.
+
+| Mode | Calcul | Exemple (quantité 35) |
+|---|---|---|
+| Forfait | montant fixe par mois ou par an | 2 500 € / mois |
+| Unitaire | prix × quantité | 35 × 3 € = 105 € |
+| Paliers | prix du palier atteint × toute la quantité | 0–500 à 4 €, puis 3,20 € : 35 × 4 € |
+| Tranches | chaque tranche à son prix | 10 × 300 € + 25 × 200 € = 8 000 € |
+| Ponctuel | montant unique | mise en service 4 500 € |
+
+Un tarif annuel est ramené au mois en divisant par 12 (1 000 € par an = 83,33 € par mois). La remise s'exprime en
+pourcentage (deux décimales) sur la ligne.
+
+## Coûts prévisionnels
+
+Chaque version porte des hypothèses de coût (heures d'analyste N1 à N3, astreinte, Go ingérés ou stockés, licences,
+montant fixe), par mois ou par unité de quantité tarifée et par mois. Elles sont valorisées en euros par le référentiel
+de coûts (lot 4) et comparées au coût mesuré. Visibles seulement avec le droit `couts.read`.
+
+## Contrats
+
+1. Créer le contrat (référence unique) : une version 1 en brouillon.
+2. Saisir les lignes : chaque ligne souscrit une version publiée et remplit ses paramètres ; SCOPE calcule les prix.
+3. Mettre en vigueur : refusé tant qu'il reste une incohérence (pas de service socle, option sans son service,
+   dépendance absente, incompatibilité, offre en double, date d'effet manquante).
+4. Avenant : brouillon copié de la version en vigueur ; à sa mise en vigueur, la précédente devient « remplacée » et
+   les différences sont enregistrées.
+5. Résiliation : date et motif ; plus d'avenant ensuite. Un contrat sans reconduction tacite dont la date de fin est
+   passée s'affiche « échu ».
+
+## Sorties
+
+- Grille tarifaire interne (CSV) : dernière version publiée de chaque offre à une date.
+- Export JSON du catalogue complet ; import avec aperçu. Une version publiée ou retirée déjà présente doit être
+  identique, sinon l'import entier est refusé (jamais d'écrasement).
+- Fiche d'offre PDF : lot 5.

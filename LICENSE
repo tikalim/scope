@@ -1,0 +1,63 @@
+SCOPE — LICENCE PROPRIÉTAIRE (USAGE INTERNE)
+
+Copyright © 2026 Tikal. Tous droits réservés.
+
+1. Objet
+
+Le logiciel SCOPE (code source, code objet, images de conteneur, documentation, interface, éléments graphiques,
+schémas et fichiers de configuration, ci-après « le Logiciel ») est la propriété exclusive de Tikal (« le Titulaire »).
+Il est protégé par le Code de la propriété intellectuelle et par les traités internationaux sur le droit d'auteur.
+La présente licence ne transfère aucun droit de propriété : elle définit le seul usage autorisé.
+
+2. Usage autorisé
+
+Le Titulaire autorise, à titre non exclusif, non transférable et révocable, l'installation et l'utilisation du
+Logiciel pour les seuls besoins internes du Titulaire et des équipes qu'il désigne par écrit (ci-après « les
+Utilisateurs autorisés »), y compris la modification du Logiciel pour ces besoins.
+
+3. Interdictions
+
+Sauf accord écrit et préalable du Titulaire, il est interdit :
+  a) de copier, reproduire ou distribuer tout ou partie du Logiciel en dehors des Utilisateurs autorisés ;
+  b) de vendre, louer, prêter, sous-licencier, céder ou mettre à disposition le Logiciel à un tiers, y compris sous
+     forme de service hébergé, d'offre SaaS ou de prestation réalisée pour le compte d'un tiers au moyen du Logiciel
+     installé chez ce tiers ;
+  c) de publier le code source, en tout ou partie, ou d'en créer une œuvre dérivée destinée à un tiers ;
+  d) de supprimer ou modifier les mentions de propriété, de copyright ou la présente licence.
+
+La consultation du code source par les Utilisateurs autorisés ne vaut pas autorisation de le réutiliser hors de ce
+cadre. Les droits de décompilation et d'interopérabilité prévus par la loi restent réservés dans leurs limites
+légales.
+
+4. Contributions
+
+Toute modification, correction ou extension du Logiciel transmise au Titulaire (notamment par proposition de
+fusion sur le dépôt) est, sauf accord écrit contraire, cédée au Titulaire, qui peut l'intégrer, la modifier et
+l'exploiter librement dans le Logiciel.
+
+5. Composants tiers
+
+Le Logiciel intègre des composants et des données de tiers soumis à leur propre licence, qui prévaut pour ces
+éléments (notamment : polices IBM Plex sous SIL Open Font License, voir backend/static/fonts/OFL.txt ;
+bibliothèques listées dans backend/static/vendor/README.md ; dépendances Python listées dans
+backend/requirements.txt ; listes de réputation et référentiels cités dans la documentation, chacun avec sa licence
+d'origine). La présente licence ne restreint aucun droit accordé par ces licences tierces.
+
+6. Absence de garantie
+
+Le Logiciel est fourni « en l'état », sans garantie d'aucune sorte, expresse ou implicite, notamment de qualité
+marchande, d'adéquation à un usage particulier ou d'absence de contrefaçon. Dans les limites autorisées par la loi,
+le Titulaire ne saurait être tenu responsable d'un dommage direct ou indirect résultant de l'utilisation ou de
+l'impossibilité d'utiliser le Logiciel.
+
+7. Durée et résiliation
+
+La présente licence prend effet à la première utilisation du Logiciel et prend fin automatiquement en cas de
+manquement à l'une de ses clauses ; le Logiciel et ses copies doivent alors être supprimés.
+
+8. Droit applicable
+
+La présente licence est régie par le droit français. Tout litige relève des tribunaux compétents du ressort du
+domicile du Titulaire.
+
+Pour toute demande d'autorisation (usage par un tiers, distribution, partenariat) : contacter le Titulaire.
