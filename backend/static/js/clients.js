@@ -54,7 +54,41 @@ export async function viewClient(main, id) {
       ['Effet', (c) => c.date_debut || '—'],
       ['Fin', (c) => c.date_resiliation || c.date_fin || '—'],
       ['Récurrent mensuel', (c) => (c.totaux ? eur(c.totaux.mensuel_cents) : '—')],
-    ], contrats, { empty: 'Aucun contrat', onrow: (c) => { location.hash = `#/contrats/${c.id}`; } })));
+    ], contrats, { empty: 'Aucun contrat', onrow: (c) => { location.hash = `#/contrats/${c.id}`; } })),
+    await mesuresSection(id));
+}
+
+const ETAT_ECART = { depassement: ['Dépassement', 'warn'], conforme: ['Conforme', 'ok'], non_mesure: ['Non mesuré', 'muted'] };
+const num = (v, unit = '') => (v == null ? '—' : `${Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}${unit}`);
+
+// Mesures de Bleuet (lot 3) : écarts entre souscrit et mesuré, puis mesures par jour
+async function mesuresSection(id) {
+  let r;
+  try { r = await api(`/api/clients/${id}/mesures?jours=30`); } catch (e) { return h('section', { class: 'card' }, h('h2', { text: 'Mesures de Bleuet' }), h('p', { class: 'warn', text: e.message })); }
+  const m = r.mesures;
+  const p = m.instantane.postes_couverts;
+  return h('section', { class: 'card stack' }, h('h2', { text: 'Mesures de Bleuet (30 derniers jours)' }),
+    h('h3', { text: 'Souscrit et mesuré' }),
+    table([
+      ['Contrat', (e) => e.contrat], ['Paramètre', (e) => `${e.parametre} (${e.offre})`],
+      ['Souscrit', (e) => num(e.souscrit, e.unite ? ` ${e.unite}` : '')], ['Mesuré', (e) => num(e.mesure_valeur, e.unite ? ` ${e.unite}` : '')],
+      ['Écart', (e) => (e.ecart_pct == null ? '—' : `${Number(e.ecart_pct) > 0 ? '+' : ''}${num(e.ecart_pct)} %`)],
+      ['Tolérance', (e) => (e.tolerance_pct == null ? '' : `${e.tolerance_pct} %`)],
+      ['État', (e) => badge(...ETAT_ECART[e.etat])], ['Base', (e) => h('span', { class: 'small', text: e.base || '' })],
+    ], r.ecarts, { empty: 'Aucun paramètre lié à une mesure de Bleuet dans les contrats en vigueur.' }),
+    h('p', { class: 'small', text: p ? `Postes couverts à l\u2019instant : ${num(p.valeur)} (relevé ${p.releve_le || 'inconnu'})` : 'Postes couverts : non relevés.' }),
+    h('h3', { text: 'Par jour' }),
+    table([
+      ['Jour', (j) => j.jour],
+      ['Go/jour', (j) => cellM(j.volume_go_jour)], ['Stockage (Go)', (j) => cellM(j.stockage_go)],
+      ['Alertes', (j) => cellM(j.alertes_recues)], ['Cas ouverts', (j) => cellM(j.cas_ouverts)],
+    ], m.jours, { empty: 'Aucune mesure reçue de Bleuet pour ce client.' }));
+}
+
+function cellM(c) {
+  if (!c) return '—';
+  if (c.valeur == null) return h('span', { class: 'small', title: c.raison || '', text: c.etat === 'absent' ? 'non calculé' : c.etat });
+  return h('span', { title: c.raison || '' }, num(c.valeur), c.etat === 'partiel' ? ' (partiel)' : '');
 }
 
 export function newContract(client) {

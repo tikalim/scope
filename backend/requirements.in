@@ -9,5 +9,7 @@ argon2-cffi==25.1.0
 pyotp==2.10.0
 segno==1.6.6
 cryptography==50.0.2
+httpx==0.28.1             # lot 3 : lecture des mesures de Bleuet (appel durci, services/bleuet.py)
+httpcore==1.0.9
 psycopg[binary]==3.3.6    # PostgreSQL (facultatif : SCOPE_DATABASE_URL) ; pilote binaire autonome
 psycopg-pool==3.3.3

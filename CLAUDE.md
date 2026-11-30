@@ -21,7 +21,7 @@ Consignes pour Claude sur ce dépôt. Réponses, interface, messages, commentair
    - Côté navigateur, le DOM se construit avec `h()` et `textContent` ; jamais d'écriture HTML (CSP avec Trusted Types
      sans politique, ESLint `no-unsanitized`).
 2. **Secrets** : chiffrés avec `box().encrypt(v, "<préfixe>:<id>")` (AAD par enregistrement), jamais renvoyés au
-   navigateur, déclarés dans `crypto.SECRET_COLUMNS` pour la rotation.
+   navigateur, déclarés dans `crypto.SECRET_COLUMNS` (ou `SECRET_SETTINGS` pour un réglage) pour la rotation.
 3. **Droits** : chaque route de l'API déclare son droit par `need("<droit>")` (`core/rbac.py`) ;
    `tests/test_rbac.py` échoue sinon. Coûts prévisionnels visibles seulement avec `couts.read`.
 4. **Argent** : centimes entiers, quantités en `Decimal` stockées en chaînes, un seul arrondi (au centime, moitié vers le
@@ -39,7 +39,7 @@ Consignes pour Claude sur ce dépôt. Réponses, interface, messages, commentair
 | Dossier | Contenu |
 |---|---|
 | `backend/app/api/` | routes (`auth`, `admin`, `business`), déclarées dans `api/routers.py` ; docstring sur chaque route |
-| `backend/app/services/` | logique métier sans HTTP : `fields` (constructeur de champs), `pricing`, `catalogue`, `contrats`, `clients`, `demo` |
+| `backend/app/services/` | logique métier sans HTTP : `fields` (constructeur de champs), `pricing`, `catalogue`, `contrats`, `clients`, `bleuet` (liaison, relève), `ecarts` (souscrit / mesuré), `demo` |
 | `backend/app/core/` | `config`, `db` (SQLite ou PostgreSQL), `pg` (traduction, reprise de Bleuet), `security`, `rbac`, `crypto`, `audit`, `csvsafe` |
 | `backend/static/` | modules ES sans framework ni build |
 | `backend/tests/` | pytest ; comptes connectés par le vrai parcours (mot de passe, TOTP) |

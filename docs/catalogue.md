@@ -54,6 +54,23 @@ de coûts (lot 4) et comparées au coût mesuré. Visibles seulement avec le dro
 5. Résiliation : date et motif ; plus d'avenant ensuite. Un contrat sans reconduction tacite dont la date de fin est
    passée s'affiche « échu ».
 
+## Mesures de Bleuet et écarts
+
+Une fois la liaison réglée (Administration › Liaison avec Bleuet : adresse, clé d'API de Bleuet portant le droit
+« Mesures pour SCOPE », AC privée), SCOPE lit chaque jour les 7 derniers jours clos de ses clients. La fiche d'un client
+montre les mesures par jour et, pour chaque paramètre de contrat lié à une mesure, l'écart entre souscrit et mesuré :
+
+| Mesure du catalogue | Mesure lue chez Bleuet | Valeur comparée |
+|---|---|---|
+| Volumétrie ingérée | Go/jour (croissance des index entre deux relevés de nuit) | moyenne des jours mesurés sur 30 jours |
+| Stockage occupé | Go stockés | dernier jour mesuré |
+| Postes couverts | agents EDR vus récemment | valeur à l'instant |
+| Alertes reçues | alertes Elastic du jour | total ramené à 30 jours |
+| Incidents traités | cas DFIR-IRIS ouverts | total ramené à 30 jours |
+
+Au-delà de la tolérance du paramètre, l'écart est un **dépassement**. Hôtes, comptes, agents, temps de traitement et
+astreinte ne sont pas encore fournis par Bleuet : « non mesuré ». Une valeur inconnue n'est jamais remplacée par 0.
+
 ## Sorties
 
 - Grille tarifaire interne (CSV) : dernière version publiée de chaque offre à une date.

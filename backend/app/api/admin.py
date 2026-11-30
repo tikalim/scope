@@ -11,7 +11,7 @@ from app.core import rbac
 from app.core.audit import audit
 from app.core.db import connect, integrity_errors
 from app.core.security import USERNAME_RE, client_ip, hash_password, need, temp_password
-from app.services import catalogue, contrats, fields, pricing
+from app.services import bleuet, catalogue, contrats, fields, pricing
 
 router = APIRouter(tags=["administration"])
 
@@ -125,3 +125,41 @@ def meta(s: dict = need(None)):
             "postes": {k: {"libelle": v[0], "unite": v[1]} for k, v in catalogue.POSTES.items()}, "bases": catalogue.BASES,
             "etats_offre": catalogue.ETATS, "kinds": catalogue.KINDS, "etats_contrat": contrats.ETATS, "statuts_contrat": contrats.STATUTS,
             "roles": {k: {"libelle": v["libelle"], "perms": sorted(v["perms"])} for k, v in rbac.ROLES.items()}, "perms": rbac.PERMS}
+
+
+# ---------------------------------------------------------------- liaison avec Bleuet (lot 3)
+class BleuetIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(max_length=300)
+    key: str = Field("", max_length=80)
+    ca_pem: str = Field("", max_length=20000)
+    actif: bool = True
+
+
+@router.get("/api/admin/bleuet")
+def bleuet_get(s: dict = need("users.admin")):
+    """Réglages de la liaison avec Bleuet (adresse, présence de la clé et son préfixe public, AC) et état de la relève."""
+    with connect() as con:
+        return bleuet.settings_view(con)
+
+
+@router.put("/api/admin/bleuet")
+def bleuet_put(body: BleuetIn, request: Request, s: dict = need("users.admin")):
+    """Enregistre la liaison. Clé vide : conservée, sauf changement d'adresse ou d'AC (ressaisie exigée)."""
+    with connect() as con:
+        try:
+            v = bleuet.save_settings(con, body.model_dump())
+        except bleuet.BleuetError as e:
+            raise HTTPException(400, str(e)) from e
+        audit(con, s["username"], client_ip(request), "bleuet.settings", url=v["url"], cle=v["cle_prefixe"], actif=v["actif"])
+        return v
+
+
+@router.post("/api/admin/bleuet/releve")
+def bleuet_releve(request: Request, jours: int = Query(7, ge=1, le=93), s: dict = need("users.admin")):
+    """Relève tout de suite les mesures des ``jours`` derniers jours clos chez Bleuet (sinon : une fois par jour)."""
+    etat = bleuet.sync(jours)
+    with connect() as con:
+        audit(con, s["username"], client_ip(request), "bleuet.releve", "ok" if not etat.get("erreur") else "failure",
+              jours=jours, erreur=etat.get("erreur"), clients=etat.get("clients"))
+    return {"etat": etat}

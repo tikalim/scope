@@ -25,7 +25,7 @@ from app.services.catalogue import CatalogueError
 logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(message)s")
 log = logging.getLogger("scope")
 STATIC = Path(__file__).resolve().parent.parent / "static"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 # CSP stricte : aucune ressource tierce, aucun style ni script en ligne, Trusted Types sans politique (le DOM est construit
 # sans HTML : tout point d'injection HTML est refusé par le navigateur).
@@ -51,8 +51,11 @@ BODY_LIMIT = 2_000_000
 async def lifespan(_app):
     box()          # clé maître vérifiée au démarrage : pas de démarrage sans elle
     init_db()
+    from app.services.bleuet import RELEVE
+    RELEVE.start()          # relève quotidienne des mesures de Bleuet (si la liaison est configurée et active)
     log.info('{"event": {"action": "scope.start", "dataset": "scope.app"}, "scope": {"version": "%s"}}', VERSION)
     yield
+    RELEVE.stop.set()
     from app.core.db import is_pg
     if is_pg():
         from app.core import pg

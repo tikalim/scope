@@ -149,6 +149,29 @@ CREATE TABLE IF NOT EXISTS contrat_lignes (
   PRIMARY KEY (version_id, rang)
 );
 CREATE INDEX IF NOT EXISTS idx_contrat_lignes_offre ON contrat_lignes(offre_version_id);
+-- Mesures reçues de Bleuet (lot 3) : par client et par jour UTC ; la dernière lecture d'un jour remplace la précédente
+CREATE TABLE IF NOT EXISTS mesures (
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  jour TEXT NOT NULL,
+  mesure TEXT NOT NULL,
+  valeur TEXT,
+  etat TEXT NOT NULL,
+  raison TEXT,
+  detail TEXT,
+  recu_le REAL NOT NULL,
+  PRIMARY KEY (client_id, jour, mesure)
+);
+CREATE INDEX IF NOT EXISTS idx_mesures_jour ON mesures(jour);
+-- Mesures à l'instant (postes couverts) : une ligne par client et par mesure
+CREATE TABLE IF NOT EXISTS mesures_instant (
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  mesure TEXT NOT NULL,
+  valeur TEXT,
+  detail TEXT,
+  releve_le TEXT,
+  recu_le REAL NOT NULL,
+  PRIMARY KEY (client_id, mesure)
+);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

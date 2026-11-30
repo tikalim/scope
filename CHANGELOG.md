@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.2.0 — 2026-11-30 — Lot 3 : mesures de Bleuet
+
+- **Liaison avec Bleuet** (Administration) : adresse, clé d'API de Bleuet (chiffrée, jamais réaffichée, ressaisie exigée
+  si l'adresse ou l'AC change), AC privée ; relève quotidienne des 7 derniers jours clos, ou à la demande.
+- Appel durci : HTTPS vérifié, aucune redirection, aucun proxy d'environnement, défense SSRF, réponse bornée ; valeurs
+  reçues normalisées (jamais de flottant gardé, valeurs hostiles neutralisées).
+- **Fiche client** : mesures par jour (Go/jour, stockage, alertes, cas) et postes couverts ; écarts entre souscrit et
+  mesuré pour chaque paramètre lié à une mesure, avec tolérance et dépassement.
+- Côté Bleuet : branche `scope-mesures` (route `GET /api/mesures/v1`, droit « Mesures pour SCOPE », relevé de nuit de
+  la volumétrie), non fusionnée.
+
 ## 0.1.0 — 2026-11-30 — Lot 1 : socle et référentiel
 
 - **Socle** : authentification locale (Argon2id, TOTP obligatoire, anti-rejeu, verrouillage), cinq rôles (Administrateur,

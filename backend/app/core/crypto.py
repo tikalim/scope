@@ -61,5 +61,7 @@ def reset() -> None:
     _box = None
 
 
-# Colonnes chiffrées (table, colonne, préfixe d'AAD) : à tenir à jour pour la rotation de la clé maître (cli.py)
+# Secrets chiffrés : à tenir à jour pour la rotation de la clé maître. Colonnes (table, colonne, préfixe d'AAD « <préfixe>:<id> ») ;
+# réglages (clé de la table settings, AAD fixe).
 SECRET_COLUMNS = [("users", "totp_secret", "totp")]
+SECRET_SETTINGS = [("bleuet.key_enc", "bleuet:key")]

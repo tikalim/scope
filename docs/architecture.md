@@ -15,7 +15,7 @@ Les plages réseau sont propres à SCOPE ; le réseau frontend de Bleuet (192.16
 | Flux | Sens | État |
 |---|---|---|
 | Navigateurs → SCOPE (HTTPS via Caddy) | entrant | lot 1 |
-| Bleuet → SCOPE : relevé quotidien des mesures (`POST /api/mesures/v1`, signé, idempotent) | entrant | lot 3 |
+| SCOPE → Bleuet : lecture quotidienne des mesures (`GET /api/mesures/v1`, clé d'API de Bleuet au droit « Mesures pour SCOPE », HTTPS vérifié, sans redirection ni proxy d'environnement, défense SSRF) | sortant | lot 3 |
 | Bleuet → SCOPE : lecture du contrat en vigueur (`GET /api/export/contrats`, clé d'API propre à Bleuet, sans prix ni coûts), après chaque mise en vigueur et à intervalle régulier | entrant | lot 2 |
 | Journal d'audit → SIEM (JSON sur stdout, `event.dataset` = `scope.audit`) | sortant (collecte) | lot 1 |
 
@@ -43,6 +43,7 @@ au plus, cookie `__Host-` HttpOnly `SameSite=Strict`, jeton CSRF en en-tête, je
 | `contrats` | référence unique, client, statut, résiliation |
 | `contrat_versions` | contrat initial puis avenants ; dates, conditions, lignes chiffrées, totaux, différences ; ajout seul |
 | `contrat_lignes` | lignes en table (intégrité : une version d'offre souscrite ne disparaît pas) |
+| `mesures`, `mesures_instant` | mesures reçues de Bleuet, par client et par jour (Go/jour, stockage, alertes, cas) et à l'instant (postes couverts) |
 | `users`, `sessions`, `audit`, `settings` | socle |
 
 ## Interface

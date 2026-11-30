@@ -20,7 +20,7 @@ from app.core.audit import audit
 from app.core.csvsafe import csv_cell
 from app.core.db import connect
 from app.core.security import client_ip, need
-from app.services import catalogue, clients, contrats
+from app.services import catalogue, clients, contrats, ecarts
 
 router = APIRouter(tags=["métier"])
 
@@ -58,6 +58,15 @@ def clients_get(cid: int, s: dict = need("clients.read")):
     """Fiche client et ses contrats."""
     with connect() as con:
         return {"client": clients.get(con, cid), "contrats": contrats.list_all(con, cid)}
+
+
+@router.get("/api/clients/{cid}/mesures")
+def clients_mesures(cid: int, jours: int = Query(30, ge=7, le=93), s: dict = need("clients.read")):
+    """Mesures reçues de Bleuet pour le client (par jour, et à l'instant) et écarts entre souscrit et mesuré des contrats
+    en vigueur."""
+    with connect() as con:
+        clients.get(con, cid)
+        return {"mesures": ecarts.mesures_client(con, cid, jours), **ecarts.ecarts(con, cid, jours)}
 
 
 @router.put("/api/clients/{cid}")
