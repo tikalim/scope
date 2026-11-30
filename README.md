@@ -12,7 +12,7 @@ contrats et rentabilité ».
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Socle (authentification locale + TOTP, rôles, audit), clients, catalogue (constructeur de champs, tarifs, versions, coûts prévisionnels, grille, export / import), contrats (versions, avenants, prix, mise en vigueur, résiliation) | **livré** |
-| 2 | Lien avec Bleuet : Bleuet lit le contrat en vigueur dans SCOPE (route en lecture, clé propre à Bleuet) ; contrats existants ressaisis dans SCOPE | à faire |
+| 2 | Lien avec Bleuet : Bleuet lit le contrat en vigueur dans SCOPE (route en lecture, clé propre à Bleuet) ; contrats existants ressaisis dans SCOPE | mis de côté |
 | 3 | Réception des relevés quotidiens de Bleuet (`POST /api/mesures/v1`), écarts souscrit / mesuré | à faire |
 | 4 | Référentiel de coûts, répartition des coûts fixes, coût de revient, seuil, point mort, clôture mensuelle | à faire |
 | 5 | Tableaux de bord, simulation d'offre, prévisions, fiche d'offre PDF | à faire |
