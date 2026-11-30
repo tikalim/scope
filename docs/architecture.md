@@ -16,7 +16,7 @@ Les plages réseau sont propres à SCOPE ; le réseau frontend de Bleuet (192.16
 |---|---|---|
 | Navigateurs → SCOPE (HTTPS via Caddy) | entrant | lot 1 |
 | Bleuet → SCOPE : relevé quotidien des mesures (`POST /api/mesures/v1`, signé, idempotent) | entrant | lot 3 |
-| SCOPE → Bleuet : copie du contrat en vigueur | sortant | lot 2 |
+| Bleuet → SCOPE : lecture du contrat en vigueur (`GET /api/export/contrats`, clé d'API propre à Bleuet, sans prix ni coûts), après chaque mise en vigueur et à intervalle régulier | entrant | lot 2 |
 | Journal d'audit → SIEM (JSON sur stdout, `event.dataset` = `scope.audit`) | sortant (collecte) | lot 1 |
 
 ## Authentification et droits

@@ -6,7 +6,9 @@ Consignes pour Claude sur ce dépôt. Réponses, interface, messages, commentair
 
 - **SCOPE** (Service Contracts, Offers & Profitability Engine) : clients, catalogue de services managés, contrats, et
   (lots suivants) coût de revient et seuil de rentabilité à partir des mesures de **Bleuet** (dépôt `tikalim/norn`).
-- SCOPE est **maître du contrat** ; Bleuet en lira une copie (lot 2).
+- SCOPE est **maître du contrat**. Bleuet vient lire le contrat en vigueur chez SCOPE (lot 2) : tous les flux de Bleuet
+  restent sortants. SCOPE ne remplit que le contrat, pas le raccordement technique. Pas de reprise automatique des
+  contrats existants de Bleuet : ils sont ressaisis dans SCOPE.
 - L'identifiant d'un client est son `data_stream.namespace`, le même que l'id_client de Bleuet. Il ne change jamais.
 - Licence propriétaire, usage interne seulement, © 2026 Tikal. Ne jamais reprendre de code sous licence copyleft.
 - Le cadrage (document « Cadrage — plateforme de gestion client, contrats et rentabilité ») fait foi pour les choix.
