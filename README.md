@@ -16,6 +16,7 @@ contrats et rentabilité ».
 | 3 | Mesures de Bleuet : SCOPE lit chaque jour `GET /api/mesures/v1` de Bleuet (branche `scope-mesures` de Bleuet, à fusionner) ; écarts souscrit / mesuré par client | **livré côté SCOPE** |
 | — | Documents des contrats : PDF du contrat ou de l'avenant généré par SCOPE (filigrane « PROJET » sur un brouillon), dépôt des exemplaires signés et des annexes, chiffrés sur le volume | **livré** (0.3.0) |
 | — | Propositions commerciales (SLA, périmètre, livrables, comitologie…) générées en PDF, sur la même trame | à faire |
+| — | Portefeuille (accueil : revenu récurrent, évolution et projection, échéances, points à surveiller), fiche client avec courbes, nouvelle interface (thème sombre, recherche globale) | **livré** (0.4.0) |
 | 4 | Référentiel de coûts, répartition des coûts fixes, coût de revient, seuil, point mort, clôture mensuelle | à faire |
 | 5 | Tableaux de bord, simulation d'offre, prévisions, fiche d'offre PDF | à faire |
 

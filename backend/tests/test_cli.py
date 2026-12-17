@@ -25,7 +25,11 @@ def test_demo_fictive_une_seule_fois(capsys):
     assert "Jeu fictif chargé" in capsys.readouterr().out
     with connect() as con:
         assert con.execute("SELECT COUNT(*) AS n FROM offres").fetchone()["n"] == 5
-        v = con.execute("SELECT totaux FROM contrat_versions WHERE etat = 'en_vigueur'").fetchone()
+        v = con.execute("SELECT v.totaux FROM contrat_versions v JOIN contrats c ON c.id = v.contrat_id WHERE v.etat = 'en_vigueur' "
+                        "AND c.reference = 'DEMO-2026-001'").fetchone()
+        assert con.execute("SELECT COUNT(*) AS n FROM clients").fetchone()["n"] == 7
+        assert con.execute("SELECT COUNT(*) AS n FROM mesures").fetchone()["n"] > 500
+        assert con.execute("SELECT COUNT(*) AS n FROM contrat_documents").fetchone()["n"] == 3
     assert '"mensuel_cents": 1010000' in v["totaux"]
     assert cli.main(["demo"]) == 0
     assert "non vide" in capsys.readouterr().out

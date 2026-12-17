@@ -18,11 +18,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from app.core import rbac
 from app.core.audit import audit
 from app.core.csvsafe import csv_cell
 from app.core.db import connect
 from app.core.security import client_ip, need
-from app.services import catalogue, clients, contrats, documents, ecarts, pdf
+from app.services import catalogue, clients, contrats, documents, ecarts, pdf, portefeuille
 
 router = APIRouter(tags=["métier"])
 
@@ -447,3 +448,22 @@ def contrats_pdf(vid: int, request: Request, s: dict = need("contrats.read")):
         audit(con, s["username"], client_ip(request), "contrats.pdf", contrat=c["reference"], numero=v["numero"], etat=v["etat"])
     suffixe = "projet" if v["etat"] == "brouillon" else f"v{v['numero']}"
     return _pdf_response(data, f"{c['reference'].replace('/', '-')}-{suffixe}.pdf")
+
+
+# ---------------------------------------------------------------- portefeuille et recherche
+@router.get("/api/portefeuille")
+def portefeuille_get(s: dict = need("contrats.read")):
+    """Vue d'ensemble : revenu récurrent, évolution sur 12 mois et projection, répartition par client et par service,
+    échéances, points à surveiller (préavis, exemplaires signés manquants, dépassements…), derniers mouvements."""
+    with connect() as con:
+        out = portefeuille.synthese(con)
+    if not rbac.allowed(s["role"], "clients.read"):       # écarts et fiches client : réservés à qui lit les clients
+        out["a_surveiller"] = [x for x in out["a_surveiller"] if not x["lien"].startswith("#/clients/")]
+    return out
+
+
+@router.get("/api/recherche")
+def recherche_get(q: str = Query("", max_length=80), s: dict = need(None)):
+    """Recherche globale : clients, contrats et offres, selon les droits du compte."""
+    with connect() as con:
+        return portefeuille.recherche(con, q, rbac.perms_of(s["role"]))

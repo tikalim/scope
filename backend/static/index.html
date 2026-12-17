@@ -4,18 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
   <title>SCOPE</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/app.css">
   <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
-  <header class="topbar" id="topbar" hidden>
-    <a class="brand" href="#/contrats"><span class="brand-mark">S</span>SCOPE</a>
-    <nav id="nav" aria-label="Navigation principale"></nav>
-    <div class="who"><span id="who"></span> <button type="button" id="btn-logout" class="ghost">Se déconnecter</button></div>
-  </header>
-  <main id="main" tabindex="-1"></main>
+  <div class="shell anon" id="shell">
+    <aside class="side" id="side" hidden>
+      <a class="brand" href="#/"><span class="brand-mark">S</span>SCOPE</a>
+      <button type="button" id="btn-search" class="search-trigger" aria-keyshortcuts="Control+K">Rechercher <kbd>Ctrl K</kbd></button>
+      <nav id="nav" aria-label="Navigation principale"></nav>
+      <div class="side-foot">
+        <div class="who"><strong id="who"></strong><span id="who-role"></span></div>
+        <div class="side-row">
+          <button type="button" id="btn-theme" title="Changer de thème" aria-label="Changer de thème"></button>
+          <button type="button" id="btn-logout" title="Se déconnecter" aria-label="Se déconnecter"></button>
+        </div>
+      </div>
+    </aside>
+    <main id="main" tabindex="-1"></main>
+  </div>
   <noscript>SCOPE nécessite JavaScript.</noscript>
 </body>
 </html>

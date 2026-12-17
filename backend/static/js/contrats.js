@@ -1,7 +1,7 @@
 // Contrats : liste, fiche (versions, lignes, prix, différences), brouillon (contrat initial ou avenant) avec formulaire
 // des paramètres construit depuis le schéma de chaque offre, mise en vigueur, résiliation.
 import { api, download, upload } from './api.js';
-import { badge, button, clear, eur, field, fmtDate, h, modal, select, table, toast, today } from './dom.js';
+import { badge, button, clear, dataTable, dateFr, eur, field, fmtDate, h, modal, select, table, toast, today } from './dom.js';
 import { newContract } from './clients.js';
 import { can, showError, state } from './state.js';
 
@@ -9,23 +9,36 @@ const STATUT_KIND = { brouillon: 'warn', en_vigueur: 'ok', resilie: 'muted', ech
 
 export async function viewContrats(main) {
   const [{ contrats }, clientsResp] = await Promise.all([api('/api/contrats'), can('clients.read') ? api('/api/clients') : { clients: [] }]);
-  const total = contrats.filter((c) => c.statut_affiche === 'en_vigueur').reduce((n, c) => n + (c.totaux ? c.totaux.mensuel_cents : 0), 0);
-  const clientSel = select(clientsResp.clients.map((c) => [String(c.id), `${c.raison_sociale} (${c.namespace})`]), null);
+  const total = contrats.filter((c) => c.statut_affiche === 'en_vigueur' && c.date_debut && c.date_debut <= today()).reduce((n, c) => n + (c.totaux ? c.totaux.mensuel_cents : 0), 0);
+  const clientSel = select(clientsResp.clients.map((c) => [String(c.id), `${c.raison_sociale} (${c.namespace})`]), null, { 'aria-label': 'Client du nouveau contrat' });
+  const box = h('div', {});
+  let statut = null;
+  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrer par statut' });
+  const draw = () => {
+    const n = (s) => contrats.filter((c) => c.statut_affiche === s).length;
+    clear(chips, [[null, 'Tous', contrats.length], ...Object.entries(state.meta.statuts_contrat).map(([k, l]) => [k, l, n(k)])].map(([k, label, count]) =>
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': statut === k ? 'true' : 'false', onclick: () => { statut = k; draw(); } },
+        label, h('span', { class: 'n', text: String(count) }))));
+    clear(box, dataTable([
+      { titre: 'Référence', cell: (c) => h('span', { class: 'strong', text: c.reference }), sort: (c) => c.reference },
+      { titre: 'Client', cell: (c) => c.raison_sociale, sort: (c) => c.raison_sociale, text: (c) => `${c.raison_sociale} ${c.namespace}` },
+      { titre: 'Statut', cell: (c) => badge(state.meta.statuts_contrat[c.statut_affiche], STATUT_KIND[c.statut_affiche]), sort: (c) => c.statut_affiche },
+      { titre: 'Version', cell: (c) => (c.version_numero ? `v${c.version_numero}` : '—') },
+      { titre: 'Effet', cell: (c) => dateFr(c.date_debut), sort: (c) => c.date_debut },
+      { titre: 'Fin', cell: (c) => dateFr(c.date_resiliation || c.date_fin), sort: (c) => c.date_resiliation || c.date_fin },
+      { titre: 'Mensuel', cell: (c) => (c.totaux ? eur(c.totaux.mensuel_cents) : '—'), sort: (c) => (c.totaux ? c.totaux.mensuel_cents : 0), right: true },
+      { titre: 'Annuel', cell: (c) => (c.totaux ? eur(c.totaux.annuel_cents) : '—'), sort: (c) => (c.totaux ? c.totaux.annuel_cents : 0), right: true },
+    ], statut ? contrats.filter((c) => c.statut_affiche === statut) : contrats,
+    { empty: statut ? 'Aucun contrat dans ce statut.' : 'Aucun contrat pour l\u2019instant. Choisissez un client puis « Nouveau contrat ».',
+      search: 'Filtrer par référence ou client', onrow: (c) => { location.hash = `#/contrats/${c.id}`; } }));
+  };
+  draw();
   clear(main,
     h('div', { class: 'page-head' }, h('h1', { text: 'Contrats' }),
       can('contrats.write') && clientsResp.clients.length ? h('div', { class: 'actions' }, clientSel,
         button('Nouveau contrat', () => newContract(clientsResp.clients.find((c) => String(c.id) === clientSel.value)), 'primary')) : null),
-    h('p', { class: 'kpi' }, 'Récurrent mensuel des contrats en vigueur : ', h('strong', { text: eur(total) })),
-    table([
-      ['Référence', (c) => c.reference],
-      ['Client', (c) => c.raison_sociale],
-      ['Statut', (c) => badge(state.meta.statuts_contrat[c.statut_affiche], STATUT_KIND[c.statut_affiche])],
-      ['Version', (c) => (c.version_numero ? `v${c.version_numero}` : '—')],
-      ['Effet', (c) => c.date_debut || '—'],
-      ['Fin', (c) => c.date_resiliation || c.date_fin || '—'],
-      ['Mensuel', (c) => (c.totaux ? eur(c.totaux.mensuel_cents) : '—')],
-      ['Annuel', (c) => (c.totaux ? eur(c.totaux.annuel_cents) : '—')],
-    ], contrats, { empty: 'Aucun contrat', onrow: (c) => { location.hash = `#/contrats/${c.id}`; } }));
+    h('p', { class: 'lede' }, 'Récurrent mensuel des contrats en vigueur à ce jour : ', h('strong', { class: 'num', text: eur(total) })),
+    h('section', { class: 'card stack' }, chips, box));
 }
 
 export async function viewContrat(main, id) {
@@ -42,7 +55,7 @@ export async function viewContrat(main, id) {
     h('p', { class: 'crumbs' }, h('a', { href: '#/contrats', text: 'Contrats' }), ' › ', c.reference),
     h('div', { class: 'page-head' }, h('h1', { text: c.reference }), badge(state.meta.statuts_contrat[c.statut_affiche], STATUT_KIND[c.statut_affiche]), actions),
     h('p', {}, 'Client : ', h('a', { href: `#/clients/${c.client_id}`, text: c.raison_sociale }), ' ', h('code', { text: c.namespace }),
-      c.date_resiliation ? ` · résilié au ${c.date_resiliation} (${c.motif_resiliation})` : ''),
+      c.date_resiliation ? ` · résilié au ${dateFr(c.date_resiliation)} (${c.motif_resiliation})` : ''),
     c.brouillon ? h('section', { class: 'card' }, await draftEditor(main, c, c.brouillon), documentsBlock(main, c, c.brouillon)) : null,
     versions.map((v) => h('section', { class: `card ${v.etat === 'remplacee' ? 'muted-card' : ''}` }, versionView(v), documentsBlock(main, c, v))));
 }
@@ -71,7 +84,7 @@ function versionView(v) {
   return h('div', { class: 'stack' },
     h('div', { class: 'page-head' }, h('h2', { text: `Version ${v.numero}${v.origine === 'avenant' ? ' (avenant)' : ''}` }),
       badge(state.meta.etats_contrat[v.etat], v.etat === 'en_vigueur' ? 'ok' : 'muted')),
-    h('p', { class: 'small' }, `Effet le ${v.date_debut || '—'}`, v.date_fin ? ` · fin le ${v.date_fin}` : ' · sans date de fin',
+    h('p', { class: 'small' }, `Effet le ${dateFr(v.date_debut)}`, v.date_fin ? ` · fin le ${dateFr(v.date_fin)}` : ' · sans date de fin',
       ` · reconduction tacite : ${v.reconduction ? 'oui' : 'non'} · préavis ${v.preavis_mois} mois`,
       v.vigueur_par ? ` · mise en vigueur par ${v.vigueur_par} le ${fmtDate(v.vigueur_le)}` : ''),
     linesTable(v.lignes), totauxView(v.totaux),

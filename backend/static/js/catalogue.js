@@ -1,7 +1,7 @@
 // Catalogue : services socles et options, versions (brouillon → publiée → retirée), constructeur de champs, tarif,
 // coûts prévisionnels, dépendances ; grille tarifaire, export et import.
 import { api, download } from './api.js';
-import { badge, button, centsInput, clear, field, fmtDate, h, modal, select, table, toast, toCents, today } from './dom.js';
+import { badge, button, centsInput, clear, field, fmtDate, h, modal, select, table, toast, toCents, today, dateFr } from './dom.js';
 import { can, showError, state } from './state.js';
 
 const ETAT_KIND = { brouillon: 'warn', publiee: 'ok', retiree: 'muted' };
@@ -14,7 +14,7 @@ export async function viewCatalogue(main) {
     rows.push(s);
     for (const o of offres.filter((x) => x.service_id === s.id)) rows.push(o);
   }
-  const versionTxt = (v) => (v ? `v${v.numero} depuis le ${v.date_effet}` : '—');
+  const versionTxt = (v) => (v ? `v${v.numero} depuis le ${dateFr(v.date_effet)}` : '—');
   const write = can('catalogue.write');
   clear(main,
     h('div', { class: 'page-head' }, h('h1', { text: 'Catalogue' }), h('div', { class: 'actions' },
@@ -22,15 +22,15 @@ export async function viewCatalogue(main) {
       button('Grille tarifaire', () => gridDialog()),
       write ? button('Exporter', () => download('/api/catalogue/export', 'catalogue.json').catch(showError)) : null,
       write ? button('Importer', () => importDialog()) : null)),
-    h('p', { class: 'small', text: 'Un service socle et ses options. Une version publiée est figée : changer un prix ou un paramètre, c’est publier une nouvelle version. Les contrats gardent la version qu’ils ont souscrite.' }),
-    table([
+    h('p', { class: 'lede', text: 'Un service socle et ses options. Une version publiée est figée : changer un prix ou un paramètre, c’est publier une nouvelle version. Les contrats gardent la version qu’ils ont souscrite.' }),
+    h('section', { class: 'card' }, table([
       ['Offre', (o) => h('span', { class: o.kind === 'option' ? 'indent' : 'strong' }, o.libelle)],
       ['Code', (o) => h('code', { text: o.code })],
       ['Type', (o) => state.meta.kinds[o.kind]],
       ['En vente', (o) => versionTxt(o.en_vente)],
       ['Brouillon', (o) => (o.brouillon ? badge(`v${o.brouillon.numero}`, 'warn') : '')],
       ['Contrats en vigueur', (o) => String(o.versions.reduce((n, v) => n + v.contrats, 0))],
-    ], rows, { empty: 'Catalogue vide : créez un premier service socle.', onrow: (o) => { location.hash = `#/catalogue/${o.id}`; } }));
+    ], rows, { empty: 'Catalogue vide : créez un premier service socle.', onrow: (o) => { location.hash = `#/catalogue/${o.id}`; } })));
 }
 
 function createOffre(services) {

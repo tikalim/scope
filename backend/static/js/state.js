@@ -2,7 +2,7 @@
 import { ApiError } from './api.js';
 import { toast } from './dom.js';
 
-export const state = { me: null, meta: null };
+export const state = { me: null, meta: null, urgent: 0 };
 export const can = (perm) => Boolean(state.me && state.me.perms.includes(perm));
 
 export function showError(e) {

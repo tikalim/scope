@@ -1,5 +1,24 @@
 # Journal des modifications
 
+## 0.4.0 — 2026-12-17 — Portefeuille et nouvelle interface
+
+- **Portefeuille** (nouvelle page d'accueil) : revenu récurrent mensuel et annuel, évolution sur 12 mois et projection
+  sur 6 mois d'après les contrats signés, revenu à sécuriser, poids du premier client, répartition par client et par
+  service, contrats par statut, derniers mouvements (contrats, avenants, résiliations avec leur effet sur le récurrent).
+- **À surveiller**, filtrable par public (commerce, pilotage du service, suivi des contrats) : limites de préavis et
+  fins de contrat à moins de 6 mois, exemplaires signés manquants, brouillons de plus de 30 jours, dépassements et
+  fortes sous-utilisations (souscrit / mesuré), clients actifs sans contrat, mesures de Bleuet absentes depuis 7 jours.
+  Frise des échéances des 6 prochains mois.
+- **Fiche client** refondue : indicateurs du client, jauges souscrit / mesuré, courbes des mesures de Bleuet sur
+  30 jours (avec la ligne du souscrit), valeurs à l'instant, détail par jour repliable.
+- **Interface** : navigation latérale, thème clair et sombre (suit le système, bascule mémorisée dans le navigateur),
+  recherche globale (Ctrl K : clients, contrats, offres, pages), tableaux triables et filtrables, filtres par statut
+  des contrats, dates au format français, états vides guidés, mise en page adaptée aux petits écrans et à l'impression.
+  Police IBM Plex Sans servie par l'application (licence SIL OFL 1.1, aucune ressource tierce).
+- Nouvelles routes : `GET /api/portefeuille` (`contrats.read`), `GET /api/recherche` (résultats selon les droits).
+- Jeu de démonstration enrichi : 7 clients fictifs, 8 contrats (avenant, résiliation, fin sans reconduction, effet
+  futur), exemplaires signés, mesures de Bleuet simulées sur 30 jours.
+
 ## 0.3.0 — 2026-12-17 — Documents des contrats
 
 - **PDF généré** pour chaque version de contrat (contrat initial ou avenant) : parties, durée et conditions, services

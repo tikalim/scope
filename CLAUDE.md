@@ -39,9 +39,9 @@ Consignes pour Claude sur ce dépôt. Réponses, interface, messages, commentair
 | Dossier | Contenu |
 |---|---|
 | `backend/app/api/` | routes (`auth`, `admin`, `business`), déclarées dans `api/routers.py` ; docstring sur chaque route |
-| `backend/app/services/` | logique métier sans HTTP : `fields` (constructeur de champs), `pricing`, `catalogue`, `contrats`, `clients`, `bleuet` (liaison, relève), `ecarts` (souscrit / mesuré), `demo` |
+| `backend/app/services/` | logique métier sans HTTP : `fields` (constructeur de champs), `pricing`, `catalogue`, `contrats`, `clients`, `bleuet` (liaison, relève), `ecarts` (souscrit / mesuré), `documents`, `pdf`, `portefeuille` (vue d'ensemble, recherche), `demo` |
 | `backend/app/core/` | `config`, `db` (SQLite ou PostgreSQL), `pg` (traduction, reprise de Bleuet), `security`, `rbac`, `crypto`, `audit`, `csvsafe` |
-| `backend/static/` | modules ES sans framework ni build |
+| `backend/static/` | modules ES sans framework ni build : `app` (coque, thème, recherche), `accueil`, `charts` (SVG), `dom` (`h()`, `s()`, `dataTable`) ; thème clair et sombre par variables CSS |
 | `backend/tests/` | pytest ; comptes connectés par le vrai parcours (mot de passe, TOTP) |
 | `docs/` | architecture, catalogue et contrats, installation |
 

@@ -66,7 +66,26 @@ au plus, cookie `__Host-` HttpOnly `SameSite=Strict`, jeton CSRF en en-tête, je
   propositions commerciales. Tout texte saisi est échappé avant d'entrer dans un paragraphe ReportLab (aucun balisage
   injecté). Rien n'est stocké : l'exemplaire signé se dépose ensuite sur la version.
 
+## Portefeuille
+
+`services/portefeuille.py` calcule tout à la lecture (rien n'est stocké) :
+
+- **Revenu récurrent mensuel** à une date : pour chaque contrat, la version dont la date d'effet est la plus récente à
+  cette date (versions en vigueur et remplacées), sauf contrat résilié ou échu à cette date. Sommes de centimes déjà
+  arrondis ligne par ligne ; aucune division de montant.
+- **Évolution** : 12 points passés (fin de mois, aujourd'hui pour le mois en cours) et 6 points de **projection**, qui
+  ne tiennent compte que de ce qui est signé (avenants à effet futur, résiliations datées, fins sans reconduction). Ce
+  n'est pas une prévision commerciale.
+- **À surveiller** : préavis (date de fin moins le préavis, si reconduction tacite), fins sans reconduction, exemplaires
+  signés manquants, brouillons de plus de 30 jours, dépassements et sous-utilisations (au-delà de −50 %) tirés de
+  `services/ecarts.py`, clients actifs sans contrat, mesures de Bleuet absentes depuis 7 jours.
+- `GET /api/recherche` : clients, contrats et offres, filtrés par les droits du compte ; jokers `%` et `_` neutralisés.
+
 ## Interface
 
 Modules ES sans framework ni build, DOM construit sans HTML. CSP : `default-src 'none'`, scripts et styles de même
 origine, Trusted Types sans politique, aucune ressource tierce. Pas de documentation OpenAPI publiée par l'application.
+
+Graphiques en SVG construits par `static/js/charts.js` (aucune bibliothèque) ; couleurs et thème clair ou sombre portés
+par les variables de `app.css` (`html[data-theme]`), jamais par un style en ligne. La police IBM Plex Sans est servie
+depuis `static/fonts/` (licence SIL OFL 1.1, texte joint).
