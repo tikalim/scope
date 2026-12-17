@@ -7,6 +7,7 @@ import { viewAdmin } from './admin.js';
 import { viewCatalogue, viewOffre } from './catalogue.js';
 import { viewClient, viewClients } from './clients.js';
 import { viewContrat, viewContrats } from './contrats.js';
+import { viewOnboarding } from './onboarding.js';
 import { can, showError, state } from './state.js';
 
 const main = $('#main');
@@ -19,10 +20,11 @@ const ROUTES = [
   [/^#\/catalogue\/(\d+)$/, (m) => viewOffre(main, Number(m[1]))],
   [/^#\/contrats$/, () => viewContrats(main)],
   [/^#\/contrats\/(\d+)$/, (m) => viewContrat(main, Number(m[1]))],
+  [/^#\/onboarding$/, () => viewOnboarding(main)],
   [/^#\/admin$/, () => viewAdmin(main)],
 ];
 const PAGES = [['#/', 'Portefeuille', 'contrats.read', 'accueil'], ['#/contrats', 'Contrats', 'contrats.read', 'contrats'],
-  ['#/clients', 'Clients', 'clients.read', 'clients'], ['#/catalogue', 'Catalogue', 'catalogue.read', 'catalogue'],
+  ['#/clients', 'Clients', 'clients.read', 'clients'], ['#/onboarding', 'Intégrer un client', 'contrats.write', 'plus'], ['#/catalogue', 'Catalogue', 'catalogue.read', 'catalogue'],
   ['#/admin', 'Administration', null, 'admin']];
 const pages = () => PAGES.filter(([, , p]) => (p ? can(p) : can('users.admin') || can('audit.read')));
 

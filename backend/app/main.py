@@ -26,7 +26,7 @@ from app.services.catalogue import CatalogueError
 logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(message)s")
 log = logging.getLogger("scope")
 STATIC = Path(__file__).resolve().parent.parent / "static"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 # CSP stricte : aucune ressource tierce, aucun style ni script en ligne, Trusted Types sans politique (le DOM est construit
 # sans HTML : tout point d'injection HTML est refusé par le navigateur).

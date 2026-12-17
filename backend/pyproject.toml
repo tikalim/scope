@@ -3,7 +3,7 @@ name = "scope"
 description = "SCOPE : contrats, catalogue de services managés et rentabilité (plateforme sœur de Bleuet)"
 requires-python = ">=3.12"
 license = "LicenseRef-SCOPE-Proprietary"
-version = "0.4.0"
+version = "0.5.0"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

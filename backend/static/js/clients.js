@@ -11,7 +11,8 @@ export async function viewClients(main) {
   const sante = new Map(pf.clients.map((c) => [c.client_id, c]));
   const of = (c) => sante.get(c.id) || {};
   clear(main, h('div', { class: 'page-head' }, h('h1', { text: 'Clients' }),
-    can('clients.write') ? h('div', { class: 'actions' }, button('Nouveau client', () => createClient(), 'primary')) : null),
+    h('div', { class: 'actions' }, can('clients.write') ? button('Fiche seule', () => createClient(), 'ghost') : null,
+      can('contrats.write') ? button('Intégrer un client', () => { location.hash = '#/onboarding'; }, 'primary') : null)),
   h('section', { class: 'card' }, dataTable([
     { titre: 'Client', cell: (c) => h('span', {}, h('span', { class: 'strong', text: c.raison_sociale }), h('br'), h('code', { text: c.namespace })),
       sort: (c) => c.raison_sociale, text: (c) => `${c.raison_sociale} ${c.namespace}` },
@@ -22,7 +23,7 @@ export async function viewClients(main) {
       sort: (c) => (of(c).prochaine_echeance ? of(c).prochaine_echeance.date : null) },
     { titre: 'À surveiller', cell: (c) => { const x = of(c); return [x.depassements ? badge(`${x.depassements} dépassement${x.depassements > 1 ? 's' : ''}`, 'bad') : null,
       x.signes_manquants ? badge('Signé manquant', 'warn') : null]; }, sort: (c) => (of(c).depassements || 0) * 10 + (of(c).signes_manquants || 0) },
-  ], clients, { empty: 'Aucun client pour l\u2019instant. Créez le premier avec « Nouveau client ».', search: 'Filtrer par nom ou identifiant',
+  ], clients, { empty: 'Aucun client pour l\u2019instant. Lancez « Intégrer un client » pour créer la fiche et son contrat.', search: 'Filtrer par nom ou identifiant',
     sortBy: 3, desc: true, onrow: (c) => { location.hash = `#/clients/${c.id}`; } })));
 }
 

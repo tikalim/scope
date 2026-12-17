@@ -60,7 +60,7 @@ export async function viewContrat(main, id) {
     versions.map((v) => h('section', { class: `card ${v.etat === 'remplacee' ? 'muted-card' : ''}` }, versionView(v), documentsBlock(main, c, v))));
 }
 
-function totauxView(t) {
+export function totauxView(t) {
   return h('div', { class: 'totaux' }, h('div', {}, h('span', { text: 'Mensuel' }), h('strong', { text: eur(t.mensuel_cents || 0) })),
     h('div', {}, h('span', { text: 'Annuel' }), h('strong', { text: eur(t.annuel_cents || 0) })),
     h('div', {}, h('span', { text: 'Montants uniques' }), h('strong', { text: eur(t.ponctuel_cents || 0) })));
@@ -70,7 +70,7 @@ function paramsText(params) {
   return Object.entries(params).map(([k, v]) => `${k} : ${typeof v === 'boolean' ? (v ? 'oui' : 'non') : v}`).join(' · ');
 }
 
-function linesTable(lignes) {
+export function linesTable(lignes) {
   return table([
     ['Offre', (l) => h('span', { class: l.kind === 'option' ? 'indent' : 'strong' }, `${l.libelle} `, h('code', { text: `${l.code} v${l.version}` }))],
     ['Paramètres', (l) => paramsText(l.params)],
@@ -161,7 +161,7 @@ async function draftEditor(main, c, v) {
     h('h3', { text: 'Lignes' }), linesBox, field('Note', note), actions, h('h3', { text: 'Prix calculés (dernier enregistrement)' }), result);
 }
 
-function paramInput(f, ln, editable) {
+export function paramInput(f, ln, editable) {
   const cur = ln.params[f.code] ?? f.defaut;
   let input;
   if (f.type === 'liste') {

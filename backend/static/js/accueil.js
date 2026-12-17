@@ -49,7 +49,8 @@ function demarrage() {
   const etape = (n, titre, texte, href, perm) => h('li', {}, h('strong', { text: titre }), ' — ', texte, ' ',
     can(perm) ? h('a', { href, text: 'Ouvrir' }) : null);
   return h('section', { class: 'card stack' }, h('h2', { text: 'Le portefeuille est vide' }),
-    h('p', { text: 'La vue d’ensemble se remplit dès le premier contrat. Trois étapes, dans l’ordre :' }),
+    h('p', { text: 'La vue d’ensemble se remplit dès le premier contrat. Une fois le catalogue publié, l’assistant « Intégrer un client » enchaîne la fiche et le contrat.' }),
+    can('contrats.write') ? h('div', { class: 'actions' }, button('Intégrer un client', () => { location.hash = '#/onboarding'; }, 'primary')) : null,
     h('ol', {},
       etape(1, 'Catalogue', 'décrire un service socle, ses paramètres et son tarif, puis le publier.', '#/catalogue', 'catalogue.read'),
       etape(2, 'Client', 'créer la fiche avec son identifiant Bleuet (data_stream.namespace).', '#/clients', 'clients.read'),

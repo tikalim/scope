@@ -54,6 +54,14 @@ de coûts (lot 4) et comparées au coût mesuré. Visibles seulement avec le dro
 5. Résiliation : date et motif ; plus d'avenant ensuite. Un contrat sans reconduction tacite dont la date de fin est
    passée s'affiche « échu ».
 
+### Intégrer un client (assistant)
+
+« Intégrer un client » enchaîne en quatre étapes ce qui se faisait en trois écrans : la fiche du client (ou un client
+existant), les services et options avec leurs paramètres, les conditions, puis un récapitulatif chiffré. Rien n'est
+enregistré avant la dernière étape ; la création écrit tout d'un coup (client, contrat, première version) et peut mettre
+le contrat en vigueur si le rôle le permet. L'assistant ne couvre que le contrat : le raccordement technique se fait
+dans Bleuet. Un avenant se prépare toujours depuis la fiche du contrat.
+
 ### Documents
 
 Chaque version (contrat initial, avenant) a son bloc **Documents** :

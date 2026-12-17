@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 0.5.0 — 2026-12-17 — Assistant d'intégration d'un client
+
+- **Intégrer un client** (menu, page Clients, accueil vide) : quatre étapes — client (nouveau ou existant, référence
+  de contrat proposée), services et options avec leurs paramètres et remises, conditions (date d'effet, durée, date de
+  fin calculée, reconduction, préavis), récapitulatif chiffré. Le prix se met à jour pendant la saisie ; chaque étape
+  est validée par le serveur sans rien écrire.
+- La création se fait **en une seule opération** : fiche client, contrat et première version, en préparation ou
+  directement en vigueur (droit `contrats.vigueur`). Une erreur n'écrit rien : ni client sans contrat, ni contrat vide.
+- Écran de fin : ouvrir le contrat, télécharger le PDF, et la suite (signature, dépôt de l'exemplaire signé,
+  vérification de l'identifiant dans Bleuet). Le raccordement technique reste dans Bleuet.
+- Nouvelles routes : `GET /api/onboarding/reference`, `POST /api/onboarding/apercu`, `POST /api/onboarding`
+  (`contrats.write` ; `clients.write` pour un nouveau client).
+
 ## 0.4.0 — 2026-12-17 — Portefeuille et nouvelle interface
 
 - **Portefeuille** (nouvelle page d'accueil) : revenu récurrent mensuel et annuel, évolution sur 12 mois et projection

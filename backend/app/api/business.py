@@ -23,7 +23,7 @@ from app.core.audit import audit
 from app.core.csvsafe import csv_cell
 from app.core.db import connect
 from app.core.security import client_ip, need
-from app.services import catalogue, clients, contrats, documents, ecarts, pdf, portefeuille
+from app.services import catalogue, clients, contrats, documents, ecarts, onboarding, pdf, portefeuille
 
 router = APIRouter(tags=["métier"])
 
@@ -467,3 +467,55 @@ def recherche_get(q: str = Query("", max_length=80), s: dict = need(None)):
     """Recherche globale : clients, contrats et offres, selon les droits du compte."""
     with connect() as con:
         return portefeuille.recherche(con, q, rbac.perms_of(s["role"]))
+
+
+# ---------------------------------------------------------------- assistant d'intégration d'un client
+class Onboarding(Strict):
+    client_id: int | None = Field(None, ge=1)
+    namespace: str | None = Field(None, max_length=100)
+    raison_sociale: str | None = Field(None, max_length=200)
+    notes_client: str = Field("", max_length=4000)
+    reference: str = Field(max_length=50)
+    date_debut: str | None = Field(None, max_length=10)
+    date_fin: str | None = Field(None, max_length=10)
+    reconduction: bool = True
+    preavis_mois: int = 3
+    note: str = Field("", max_length=2000)
+    lignes: list[Ligne] = Field(default_factory=list, max_length=60)
+
+
+def _onboarding_droits(body: Onboarding, s: dict, vigueur: bool = False) -> None:
+    """Droits au-delà de contrats.write, contrôlés avant toute écriture."""
+    if body.client_id is None and not rbac.allowed(s["role"], "clients.write"):
+        raise catalogue.CatalogueError("Créer un client demande le droit « Créer et modifier les clients »", 403)
+    if vigueur and not rbac.allowed(s["role"], "contrats.vigueur"):
+        raise catalogue.CatalogueError("Mettre en vigueur demande le droit « Mettre un contrat en vigueur, le résilier »", 403)
+
+
+@router.get("/api/onboarding/reference")
+def onboarding_reference(s: dict = need("contrats.write")):
+    """Référence de contrat proposée par l'assistant (CT-<année>-<nnn>, prochaine libre)."""
+    with connect() as con:
+        return {"reference": onboarding.reference_suggeree(con)}
+
+
+@router.post("/api/onboarding/apercu")
+def onboarding_preview(body: Onboarding, jusqua: Literal["client", "services", "conditions"] = Query("conditions"),
+                       s: dict = need("contrats.write")):
+    """Valide les étapes de l'assistant jusqu'à ``jusqua`` et chiffre les lignes, sans rien écrire."""
+    _onboarding_droits(body, s)
+    with connect() as con:
+        return onboarding.apercu(con, body.model_dump(), jusqua)
+
+
+@router.post("/api/onboarding")
+def onboarding_create(body: Onboarding, request: Request, vigueur: bool = Query(False), s: dict = need("contrats.write")):
+    """Crée en une seule opération le client (s'il est nouveau), le contrat et sa première version ; ``vigueur=true`` la
+    met en vigueur (droit contrats.vigueur). Une erreur n'écrit rien."""
+    _onboarding_droits(body, s, vigueur)
+    with connect() as con:
+        out = onboarding.creer(con, s["username"], body.model_dump(), vigueur)
+        c = out["contrat"]
+        audit(con, s["username"], client_ip(request), "onboarding", contrat=c["reference"], namespace=c["namespace"],
+              client_cree=out["client_cree"], vigueur=vigueur, mensuel_cents=(c["en_vigueur"] or c["brouillon"])["totaux"].get("mensuel_cents"))
+        return out

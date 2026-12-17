@@ -301,13 +301,13 @@ def contracts_using(con, vid: int) -> list[dict]:
 def sellable(con, keep: set[int] | frozenset[int] = frozenset()) -> list[dict]:
     """Versions publiées (en vente), avec leur offre : ce qu'un contrat peut souscrire ; plus les versions retirées que le
     contrat garde (``keep`` : versions de sa version en vigueur)."""
-    rows = [r for r in con.execute("SELECT v.*, o.kind, o.code, o.libelle, o.service_id FROM offre_versions v JOIN offres o ON o.id = v.offre_id "
+    rows = [r for r in con.execute("SELECT v.*, o.kind, o.code, o.libelle, o.service_id, o.description FROM offre_versions v JOIN offres o ON o.id = v.offre_id "
                                    "WHERE v.etat IN ('publiee', 'retiree') ORDER BY o.kind DESC, o.code, v.numero")
             if r["etat"] == "publiee" or r["id"] in keep]
     out = []
     for r in rows:
         v = _row_version(r)
-        v.update(kind=r["kind"], code=r["code"], libelle=r["libelle"], service_id=r["service_id"])
+        v.update(kind=r["kind"], code=r["code"], libelle=r["libelle"], service_id=r["service_id"], description=r["description"])
         out.append(v)
     return out
 
