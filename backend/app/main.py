@@ -5,6 +5,7 @@ Lancement : uvicorn app.main:app (voir backend/Dockerfile).
 from __future__ import annotations
 
 import logging
+import re
 import sys
 import uuid
 from contextlib import asynccontextmanager
@@ -25,7 +26,7 @@ from app.services.catalogue import CatalogueError
 logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(message)s")
 log = logging.getLogger("scope")
 STATIC = Path(__file__).resolve().parent.parent / "static"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 # CSP stricte : aucune ressource tierce, aucun style ni script en ligne, Trusted Types sans politique (le DOM est construit
 # sans HTML : tout point d'injection HTML est refusé par le navigateur).
@@ -45,6 +46,9 @@ HEADERS = {
     "Permissions-Policy": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()",
 }
 BODY_LIMIT = 2_000_000
+# Seule exception : le dépôt d'un PDF de contrat (20 Mo de fichier au plus, services/documents.py)
+DEPOT_RE = re.compile(r"^/api/contrats/versions/[0-9]+/documents$")
+DEPOT_LIMIT = 21 * 1024 * 1024
 
 
 @asynccontextmanager
@@ -66,18 +70,21 @@ app = FastAPI(title="SCOPE", version=VERSION, lifespan=lifespan, docs_url=None, 
 
 
 class BodyLimit:
-    """Plafonne le corps des requêtes (2 Mo), y compris sans Content-Length (transfert « chunked »)."""
+    """Plafonne le corps des requêtes (2 Mo ; 21 Mo pour le dépôt d'un PDF de contrat), y compris sans Content-Length
+    (transfert « chunked »)."""
 
     def __init__(self, app_, limit: int = BODY_LIMIT):
-        self.app, self.limit = app_, limit
+        self.app, self.default_limit = app_, limit
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope.get("method") in ("GET", "HEAD", "OPTIONS"):
             return await self.app(scope, receive, send)
+        depot = scope.get("method") == "POST" and DEPOT_RE.fullmatch(scope.get("path", "")) is not None
+        limit = DEPOT_LIMIT if depot else self.default_limit
         headers = dict(scope.get("headers") or [])
         cl = headers.get(b"content-length")
         too_big = JSONResponse({"detail": "Requête trop volumineuse"}, status_code=413)
-        if cl is not None and (not cl.isdigit() or int(cl) > self.limit):
+        if cl is not None and (not cl.isdigit() or int(cl) > limit):
             return await too_big(scope, receive, send)
         chunks, size = [], 0
         while True:
@@ -86,7 +93,7 @@ class BodyLimit:
                 chunks.append(msg)
                 break
             size += len(msg.get("body", b""))
-            if size > self.limit:
+            if size > limit:
                 return await too_big(scope, receive, send)
             chunks.append(msg)
             if not msg.get("more_body"):

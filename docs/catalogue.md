@@ -54,6 +54,19 @@ de coûts (lot 4) et comparées au coût mesuré. Visibles seulement avec le dro
 5. Résiliation : date et motif ; plus d'avenant ensuite. Un contrat sans reconduction tacite dont la date de fin est
    passée s'affiche « échu ».
 
+### Documents
+
+Chaque version (contrat initial, avenant) a son bloc **Documents** :
+
+- **PDF de la version** (ou **PDF du projet** pour un brouillon, avec le filigrane « PROJET ») : parties, durée et
+  conditions, services souscrits avec paramètres, remises et prix, totaux, modifications de l'avenant, observations,
+  blocs de signature. L'émetteur (raison sociale, adresse, mentions de pied de page) se règle dans Administration.
+- **Déposer un PDF** : contrat signé, avenant signé, annexe ou autre pièce, avec la date de signature. Une version en
+  vigueur sans exemplaire signé est signalée « Exemplaire signé manquant ».
+- **Écarter** un document déposé par erreur (il reste conservé) ; **Supprimer** seulement sur un brouillon.
+
+Droits : `contrats.read` pour générer et télécharger, `contrats.write` pour déposer, écarter et supprimer.
+
 ## Mesures de Bleuet et écarts
 
 Une fois la liaison réglée (Administration › Liaison avec Bleuet : adresse, clé d'API de Bleuet portant le droit
@@ -76,4 +89,5 @@ astreinte ne sont pas encore fournis par Bleuet : « non mesuré ». Une valeur 
 - Grille tarifaire interne (CSV) : dernière version publiée de chaque offre à une date.
 - Export JSON du catalogue complet ; import avec aperçu. Une version publiée ou retirée déjà présente doit être
   identique, sinon l'import entier est refusé (jamais d'écrasement).
-- Fiche d'offre PDF : lot 5.
+- PDF du contrat ou de l'avenant (voir « Documents »).
+- Fiche d'offre PDF : lot 5 ; propositions commerciales : à venir, sur la même trame PDF.

@@ -29,8 +29,10 @@ le déclarer dans `docker-compose.yml` comme `scope_master_key`. Sans lui, SCOPE
 
 ## Sauvegarde
 
-Le volume `scope_data` (SQLite) ou la base PostgreSQL, **et** la clé maître : sans elle, les graines TOTP sont
-illisibles (les comptes devront être réinitialisés). Ne jamais stocker la clé avec la sauvegarde de la base.
+Le volume `scope_data` (SQLite, et les documents chiffrés dans `documents/`) ou la base PostgreSQL **et** le volume, **et**
+la clé maître : sans elle, les graines TOTP et les documents des contrats sont illisibles. Sauvegarder la base et le
+dossier `documents/` ensemble (au même instant) : un fichier sans sa ligne en base, ou l'inverse, est perdu. Ne jamais
+stocker la clé avec la sauvegarde de la base.
 
 ## Journaux
 

@@ -43,8 +43,28 @@ au plus, cookie `__Host-` HttpOnly `SameSite=Strict`, jeton CSRF en en-tête, je
 | `contrats` | référence unique, client, statut, résiliation |
 | `contrat_versions` | contrat initial puis avenants ; dates, conditions, lignes chiffrées, totaux, différences ; ajout seul |
 | `contrat_lignes` | lignes en table (intégrité : une version d'offre souscrite ne disparaît pas) |
+| `contrat_documents` | PDF d'une version de contrat (contrat ou avenant signé, annexe) : nature, nom, taille, SHA-256, fichier chiffré, clé de document chiffrée, écart éventuel |
 | `mesures`, `mesures_instant` | mesures reçues de Bleuet, par client et par jour (Go/jour, stockage, alertes, cas) et à l'instant (postes couverts) |
 | `users`, `sessions`, `audit`, `settings` | socle |
+
+## Documents des contrats
+
+- **Stockage** : `<SCOPE_DATA_DIR>/documents/` sur le volume `scope_data`. Chaque PDF est chiffré en AES-256-GCM avec
+  une clé propre ; l'AAD est le nom de stockage (aléatoire) : un fichier échangé avec un autre ne se déchiffre pas. La
+  clé de document est chiffrée par la clé maître (AAD `doc:<id>`) et gardée en base (`crypto.SECRET_COLUMNS`).
+  Supprimer la ligne détruit la clé : le fichier devient illisible même s'il n'a pas pu être effacé.
+- **Contrôles du dépôt** : corps brut `application/pdf`, 20 Mo au plus (limite propre à cette route, dans l'application
+  et dans Caddy ; 2 Mo partout ailleurs), signature `%PDF-` et marqueur `%%EOF`, nature cohérente avec la version
+  (contrat signé pour la version 1, avenant signé ensuite), date de signature non future, 30 documents par version.
+  Les métadonnées sont validées avant l'écriture du fichier ; un dépôt refusé ne laisse aucun fichier.
+- **Lecture** : déchiffrement authentifié puis comparaison de l'empreinte SHA-256 du dépôt ; servi en pièce jointe avec
+  `Content-Security-Policy: sandbox`, jamais affiché dans l'origine de SCOPE. Chaque téléchargement est journalisé.
+- **Ajout seul** : un document d'une version en vigueur ou remplacée ne se supprime pas ; il s'**écarte** avec un motif
+  et reste conservé. Seuls les documents d'un brouillon se suppriment (et disparaissent avec lui).
+- **PDF généré** (`services/pdf.py`, ReportLab, licence BSD) : trame commune (en-tête de l'émetteur, sections, tableaux,
+  encadrés, signatures, pied de page avec référence, date et pagination, filigrane « PROJET ») réutilisable pour les
+  propositions commerciales. Tout texte saisi est échappé avant d'entrer dans un paragraphe ReportLab (aucun balisage
+  injecté). Rien n'est stocké : l'exemplaire signé se dépose ensuite sur la version.
 
 ## Interface
 

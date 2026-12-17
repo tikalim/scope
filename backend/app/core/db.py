@@ -149,6 +149,28 @@ CREATE TABLE IF NOT EXISTS contrat_lignes (
   PRIMARY KEY (version_id, rang)
 );
 CREATE INDEX IF NOT EXISTS idx_contrat_lignes_offre ON contrat_lignes(offre_version_id);
+-- Documents d'une version de contrat (PDF signés, annexes) : fichier chiffré sur le volume (services/documents.py), clé de
+-- document chiffrée par la clé maître. Ajout seul hors brouillon : un document se marque « écarté », il ne s'efface pas.
+CREATE TABLE IF NOT EXISTS contrat_documents (
+  id INTEGER PRIMARY KEY,
+  contrat_id INTEGER NOT NULL REFERENCES contrats(id) ON DELETE CASCADE,
+  version_id INTEGER NOT NULL REFERENCES contrat_versions(id) ON DELETE CASCADE,
+  nature TEXT NOT NULL,
+  nom TEXT NOT NULL,
+  taille INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  fichier TEXT NOT NULL UNIQUE,
+  cle_enc TEXT NOT NULL,
+  date_signature TEXT,
+  note TEXT NOT NULL DEFAULT '',
+  depose_par TEXT NOT NULL,
+  depose_le REAL NOT NULL,
+  ecarte_par TEXT,
+  ecarte_le REAL,
+  motif_ecart TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_contrat_documents_contrat ON contrat_documents(contrat_id);
+CREATE INDEX IF NOT EXISTS idx_contrat_documents_version ON contrat_documents(version_id);
 -- Mesures reçues de Bleuet (lot 3) : par client et par jour UTC ; la dernière lecture d'un jour remplace la précédente
 CREATE TABLE IF NOT EXISTS mesures (
   client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,

@@ -7,13 +7,15 @@ partir des mesures de Bleuet. C'est une plateforme sœur de Bleuet, développée
 Le cadrage complet (décisions, formules, plan par lots) est dans le document « Cadrage — plateforme de gestion client,
 contrats et rentabilité ».
 
-## État : lots 1 et 3
+## État : lots 1 et 3, documents des contrats
 
 | Lot | Contenu | État |
 |---|---|---|
 | 1 | Socle (authentification locale + TOTP, rôles, audit), clients, catalogue (constructeur de champs, tarifs, versions, coûts prévisionnels, grille, export / import), contrats (versions, avenants, prix, mise en vigueur, résiliation) | **livré** |
 | 2 | Lien avec Bleuet : Bleuet lit le contrat en vigueur dans SCOPE (route en lecture, clé propre à Bleuet) ; contrats existants ressaisis dans SCOPE | mis de côté |
 | 3 | Mesures de Bleuet : SCOPE lit chaque jour `GET /api/mesures/v1` de Bleuet (branche `scope-mesures` de Bleuet, à fusionner) ; écarts souscrit / mesuré par client | **livré côté SCOPE** |
+| — | Documents des contrats : PDF du contrat ou de l'avenant généré par SCOPE (filigrane « PROJET » sur un brouillon), dépôt des exemplaires signés et des annexes, chiffrés sur le volume | **livré** (0.3.0) |
+| — | Propositions commerciales (SLA, périmètre, livrables, comitologie…) générées en PDF, sur la même trame | à faire |
 | 4 | Référentiel de coûts, répartition des coûts fixes, coût de revient, seuil, point mort, clôture mensuelle | à faire |
 | 5 | Tableaux de bord, simulation d'offre, prévisions, fiche d'offre PDF | à faire |
 

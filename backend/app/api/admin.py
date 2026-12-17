@@ -11,7 +11,7 @@ from app.core import rbac
 from app.core.audit import audit
 from app.core.db import connect, integrity_errors
 from app.core.security import USERNAME_RE, client_ip, hash_password, need, temp_password
-from app.services import bleuet, catalogue, contrats, fields, pricing
+from app.services import bleuet, catalogue, contrats, documents, fields, pdf, pricing
 
 router = APIRouter(tags=["administration"])
 
@@ -124,6 +124,7 @@ def meta(s: dict = need(None)):
             "modes": pricing.MODES, "periodicites": pricing.PERIODICITES,
             "postes": {k: {"libelle": v[0], "unite": v[1]} for k, v in catalogue.POSTES.items()}, "bases": catalogue.BASES,
             "etats_offre": catalogue.ETATS, "kinds": catalogue.KINDS, "etats_contrat": contrats.ETATS, "statuts_contrat": contrats.STATUTS,
+            "natures_document": documents.NATURES, "document_max_mo": documents.MAX_TAILLE // (1024 * 1024),
             "roles": {k: {"libelle": v["libelle"], "perms": sorted(v["perms"])} for k, v in rbac.ROLES.items()}, "perms": rbac.PERMS}
 
 
@@ -163,3 +164,27 @@ def bleuet_releve(request: Request, jours: int = Query(7, ge=1, le=93), s: dict 
         audit(con, s["username"], client_ip(request), "bleuet.releve", "ok" if not etat.get("erreur") else "failure",
               jours=jours, erreur=etat.get("erreur"), clients=etat.get("clients"))
     return {"etat": etat}
+
+
+# ---------------------------------------------------------------- émetteur des documents PDF
+class EmetteurIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    raison_sociale: str = Field(max_length=200)
+    adresse: str = Field("", max_length=600)
+    mentions: str = Field("", max_length=600)
+
+
+@router.get("/api/admin/documents")
+def documents_get(s: dict = need("users.admin")):
+    """Émetteur des PDF générés (raison sociale, adresse, mentions de pied de page)."""
+    with connect() as con:
+        return {"emetteur": pdf.emetteur(con)}
+
+
+@router.put("/api/admin/documents")
+def documents_put(body: EmetteurIn, request: Request, s: dict = need("users.admin")):
+    """Enregistre l'émetteur des PDF générés."""
+    with connect() as con:
+        v = pdf.save_emetteur(con, body.model_dump())
+        audit(con, s["username"], client_ip(request), "documents.emetteur", raison_sociale=v["raison_sociale"])
+        return {"emetteur": v}

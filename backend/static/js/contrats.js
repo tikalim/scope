@@ -1,6 +1,6 @@
 // Contrats : liste, fiche (versions, lignes, prix, différences), brouillon (contrat initial ou avenant) avec formulaire
 // des paramètres construit depuis le schéma de chaque offre, mise en vigueur, résiliation.
-import { api } from './api.js';
+import { api, download, upload } from './api.js';
 import { badge, button, clear, eur, field, fmtDate, h, modal, select, table, toast, today } from './dom.js';
 import { newContract } from './clients.js';
 import { can, showError, state } from './state.js';
@@ -43,8 +43,8 @@ export async function viewContrat(main, id) {
     h('div', { class: 'page-head' }, h('h1', { text: c.reference }), badge(state.meta.statuts_contrat[c.statut_affiche], STATUT_KIND[c.statut_affiche]), actions),
     h('p', {}, 'Client : ', h('a', { href: `#/clients/${c.client_id}`, text: c.raison_sociale }), ' ', h('code', { text: c.namespace }),
       c.date_resiliation ? ` · résilié au ${c.date_resiliation} (${c.motif_resiliation})` : ''),
-    c.brouillon ? h('section', { class: 'card' }, await draftEditor(main, c, c.brouillon)) : null,
-    versions.map((v) => h('section', { class: `card ${v.etat === 'remplacee' ? 'muted-card' : ''}` }, versionView(v))));
+    c.brouillon ? h('section', { class: 'card' }, await draftEditor(main, c, c.brouillon), documentsBlock(main, c, c.brouillon)) : null,
+    versions.map((v) => h('section', { class: `card ${v.etat === 'remplacee' ? 'muted-card' : ''}` }, versionView(v), documentsBlock(main, c, v))));
 }
 
 function totauxView(t) {
@@ -183,5 +183,75 @@ function terminate(main, c) {
         dlg.close();
         await viewContrat(main, c.id);
       } catch (e) { showError(e); }
+    }, 'danger')]);
+}
+
+// ---------------------------------------------------------------- documents (PDF généré, exemplaires signés, annexes)
+const taille = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`
+  : `${Math.max(1, Math.round(n / 1024))} ko`);
+
+function documentsBlock(main, c, v) {
+  const docs = (c.documents || []).filter((d) => d.version_id === v.id);
+  const signe = docs.some((d) => !d.ecarte && (d.nature === 'contrat_signe' || d.nature === 'avenant_signe'));
+  const natures = state.meta.natures_document;
+  const rows = table([
+    ['Nature', (d) => [natures[d.nature] || d.nature, d.ecarte ? ' ' : null, d.ecarte ? badge('Écarté', 'muted') : null]],
+    ['Fichier', (d) => h('span', { title: `SHA-256 ${d.sha256}` }, d.nom, ' ', h('span', { class: 'small', text: `(${taille(d.taille)})` }))],
+    ['Signé le', (d) => d.date_signature || '—'],
+    ['Déposé', (d) => h('span', { class: 'small', text: `${d.depose_par}, ${fmtDate(d.depose_le)}` })],
+    ['', (d) => h('div', { class: 'actions' },
+      button('Télécharger', () => download(`/api/contrats/documents/${d.id}/fichier`, d.nom).catch(showError), 'ghost small'),
+      can('contrats.write') && v.etat === 'brouillon' ? button('Supprimer', async () => {
+        if (!window.confirm(`Supprimer « ${d.nom} » ?`)) return;
+        try { await api(`/api/contrats/documents/${d.id}`, { method: 'DELETE' }); await viewContrat(main, c.id); } catch (e) { showError(e); }
+      }, 'ghost small danger') : null,
+      can('contrats.write') && v.etat !== 'brouillon' && !d.ecarte ? button('Écarter', () => discard(main, c, d), 'ghost small') : null)],
+  ], docs, { empty: 'Aucun document déposé' });
+  const ecartes = docs.filter((d) => d.ecarte);
+  return h('div', { class: 'stack docs' },
+    h('div', { class: 'page-head' }, h('h3', { text: 'Documents' }),
+      v.etat === 'en_vigueur' ? badge(signe ? 'Exemplaire signé déposé' : 'Exemplaire signé manquant', signe ? 'ok' : 'warn') : null,
+      h('div', { class: 'actions' },
+        button(v.etat === 'brouillon' ? 'PDF du projet' : 'PDF de la version', () => download(`/api/contrats/versions/${v.id}/pdf`, `${c.reference}.pdf`).catch(showError), 'ghost small'),
+        can('contrats.write') && !(c.statut === 'resilie' && v.etat !== 'en_vigueur') ? button('Déposer un PDF', () => deposit(main, c, v), 'small') : null)),
+    rows,
+    ecartes.length ? h('ul', { class: 'small' }, ecartes.map((d) => h('li', { text: `« ${d.nom} » écarté par ${d.ecarte_par} le ${fmtDate(d.ecarte_le)} : ${d.motif_ecart}` }))) : null);
+}
+
+function deposit(main, c, v) {
+  const avenant = v.origine === 'avenant';
+  const natures = Object.entries(state.meta.natures_document).filter(([k]) => k !== (avenant ? 'contrat_signe' : 'avenant_signe'));
+  const nature = select(natures, avenant ? 'avenant_signe' : 'contrat_signe');
+  const file = h('input', { type: 'file', accept: 'application/pdf,.pdf', required: true });
+  const date = h('input', { type: 'date', max: today() });
+  const note = h('input', { maxlength: 500 });
+  const max = state.meta.document_max_mo;
+  const dlg = modal(`Déposer un PDF — ${c.reference}, version ${v.numero}`, h('div', { class: 'stack' },
+    field('Nature', nature), field('Fichier PDF', file, `${max} Mo au plus ; chiffré au dépôt, empreinte SHA-256 conservée.`),
+    field('Date de signature', date, 'Pour un exemplaire signé.'), field('Note', note)), [
+    button('Annuler', () => dlg.close(), 'ghost'),
+    button('Déposer', async () => {
+      const f = file.files[0];
+      if (!f) { toast('Choisissez un fichier PDF', 'bad'); return; }
+      if (f.size > max * 1048576) { toast(`Fichier trop volumineux (${max} Mo au plus)`, 'bad'); return; }
+      const q = new URLSearchParams({ nature: nature.value, nom: f.name, note: note.value });
+      if (date.value) q.set('date_signature', date.value);
+      try {
+        await upload(`/api/contrats/versions/${v.id}/documents?${q}`, f, 'application/pdf');
+        dlg.close();
+        toast('Document déposé');
+        await viewContrat(main, c.id);
+      } catch (e) { showError(e); }
+    }, 'primary')]);
+}
+
+function discard(main, c, d) {
+  const motif = h('input', { maxlength: 500, required: true });
+  const dlg = modal(`Écarter « ${d.nom} »`, h('div', { class: 'stack' },
+    h('p', { class: 'small', text: 'Le document reste conservé et téléchargeable ; il est marqué comme écarté (dépôt par erreur, mauvaise version…).' }),
+    field('Motif', motif)), [
+    button('Annuler', () => dlg.close(), 'ghost'),
+    button('Écarter', async () => {
+      try { await api(`/api/contrats/documents/${d.id}/ecarter`, { method: 'POST', body: { motif: motif.value } }); dlg.close(); await viewContrat(main, c.id); } catch (e) { showError(e); }
     }, 'danger')]);
 }

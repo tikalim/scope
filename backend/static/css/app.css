@@ -96,3 +96,4 @@ dialog.modal .actions { justify-content: flex-end; margin-top: 16px; }
 .toast { padding: 10px 14px; border-radius: 8px; background: var(--ok-bg); color: var(--ok); border: 1px solid #b6dcc6; max-width: 480px; }
 .toast-bad { background: var(--bad-bg); color: var(--bad); border-color: #ecb7bd; }
 [hidden] { display: none !important; }
+.docs { border-top: 1px solid var(--line); padding-top: .75rem; margin-top: .75rem; }

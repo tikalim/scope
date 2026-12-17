@@ -29,7 +29,7 @@ config.reload()
 crypto.reset()
 
 PASSWORD = "Mot-de-passe-de-test-42!"
-TABLES = ["contrat_lignes", "contrat_versions", "contrats", "offre_versions", "offres", "clients", "sessions", "audit", "users", "settings"]
+TABLES = ["contrat_documents", "contrat_lignes", "contrat_versions", "contrats", "offre_versions", "offres", "clients", "sessions", "audit", "users", "settings"]
 
 
 def _wipe() -> None:
@@ -56,6 +56,10 @@ def _db():
 @pytest.fixture(autouse=True)
 def _clean():
     _wipe()
+    docs = config.settings.data_dir / "documents"
+    if docs.exists():
+        for f in docs.iterdir():
+            f.unlink()
     for lim in LIMITERS:
         lim.reset()
     yield

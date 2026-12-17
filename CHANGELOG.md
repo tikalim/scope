@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.3.0 — 2026-12-17 — Documents des contrats
+
+- **PDF généré** pour chaque version de contrat (contrat initial ou avenant) : parties, durée et conditions, services
+  souscrits (paramètres, remises, prix), totaux, modifications de l'avenant, signatures ; filigrane « PROJET » sur un
+  brouillon. Trame commune réutilisable pour les propositions commerciales. Émetteur réglé dans Administration.
+- **Dépôt des PDF** signés et des annexes sur une version : chiffrés sur le volume (clé propre à chaque document,
+  elle-même chiffrée par la clé maître), empreinte SHA-256 revérifiée à chaque lecture, 20 Mo au plus, téléchargement
+  journalisé. Ajout seul : hors brouillon, un document s'écarte avec un motif, il ne s'efface pas.
+- Limite de corps portée à 21 Mo pour la seule route de dépôt (application et Caddy).
+- Nouvelle dépendance : ReportLab 5.1.3 (BSD), avec Pillow et charset-normalizer.
+
 ## 0.2.0 — 2026-11-30 — Lot 3 : mesures de Bleuet
 
 - **Liaison avec Bleuet** (Administration) : adresse, clé d'API de Bleuet (chiffrée, jamais réaffichée, ressaisie exigée

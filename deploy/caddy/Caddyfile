@@ -16,8 +16,14 @@
 	@compressible not path /api/auth/* /api/admin/users*
 	encode @compressible zstd gzip
 
-	# Corps des requêtes plafonné à 2 Mo (même limite que l'application, BodyLimit dans backend/app/main.py)
-	request_body {
+	# Corps des requêtes plafonné à 2 Mo, 21 Mo pour le seul dépôt d'un PDF de contrat (mêmes limites que l'application,
+	# BodyLimit dans backend/app/main.py)
+	@depot path_regexp ^/api/contrats/versions/[0-9]+/documents$
+	@courant not path_regexp ^/api/contrats/versions/[0-9]+/documents$
+	request_body @depot {
+		max_size 21MB
+	}
+	request_body @courant {
 		max_size 2MB
 	}
 

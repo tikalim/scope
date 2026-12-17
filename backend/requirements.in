@@ -13,3 +13,4 @@ httpx==0.28.1             # lot 3 : lecture des mesures de Bleuet (appel durci, 
 httpcore==1.0.9
 psycopg[binary]==3.3.6    # PostgreSQL (facultatif : SCOPE_DATABASE_URL) ; pilote binaire autonome
 psycopg-pool==3.3.3
+reportlab==5.1.3          # génération des PDF (contrats, avenants), licence BSD

@@ -300,12 +300,13 @@ def delete_draft(con, vid: int) -> dict:
     v = get_version(con, vid)
     if v["etat"] != "brouillon":
         raise CatalogueError("Seul un brouillon se supprime", 409)
+    fichiers = [r["fichier"] for r in con.execute("SELECT fichier FROM contrat_documents WHERE version_id = ?", (vid,))]
     con.execute("DELETE FROM contrat_versions WHERE id = ?", (vid,))
     contrat_supprime = False
     if not con.execute("SELECT 1 FROM contrat_versions WHERE contrat_id = ?", (v["contrat_id"],)).fetchone():
         con.execute("DELETE FROM contrats WHERE id = ?", (v["contrat_id"],))
         contrat_supprime = True
-    return {"contrat_supprime": contrat_supprime}
+    return {"contrat_supprime": contrat_supprime, "fichiers": fichiers}
 
 
 def terminate(con, user: str, cid: int, data: dict) -> dict:

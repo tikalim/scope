@@ -5,7 +5,7 @@ import { can, showError, state } from './state.js';
 
 export async function viewAdmin(main) {
   const parts = [h('h1', { text: 'Administration' })];
-  if (can('users.admin')) parts.push(await usersSection(main), await bleuetSection(main));
+  if (can('users.admin')) parts.push(await usersSection(main), await emetteurSection(main), await bleuetSection(main));
   if (can('audit.read')) parts.push(await auditSection());
   clear(main, parts);
 }
@@ -102,4 +102,18 @@ async function bleuetSection(main) {
         try { const r = await api('/api/admin/bleuet/releve?jours=7', { method: 'POST' }); toast(r.etat.erreur ? r.etat.erreur : 'Mesures relevées', r.etat.erreur ? 'bad' : 'ok'); await viewAdmin(main); } catch (err) { showError(err); }
       })),
     h('p', { class: e.erreur ? 'warn' : 'small', text: etat }));
+}
+
+// Émetteur des PDF générés (contrats, puis propositions commerciales)
+async function emetteurSection(main) {
+  const { emetteur: e } = await api('/api/admin/documents');
+  const rs = h('input', { value: e.raison_sociale, maxlength: 200, class: 'w-wide' });
+  const adresse = h('textarea', { rows: 2, maxlength: 600, value: e.adresse });
+  const mentions = h('input', { value: e.mentions, maxlength: 600, class: 'w-wide', placeholder: 'forme sociale, capital, RCS…' });
+  return h('section', { class: 'card stack' }, h('h2', { text: 'Émetteur des documents PDF' }),
+    h('p', { class: 'small', text: 'En-tête et pied de page des contrats et avenants générés par SCOPE.' }),
+    field('Raison sociale', rs), field('Adresse', adresse), field('Mentions de pied de page', mentions),
+    h('div', { class: 'actions' }, button('Enregistrer', async () => {
+      try { await api('/api/admin/documents', { method: 'PUT', body: { raison_sociale: rs.value, adresse: adresse.value, mentions: mentions.value } }); toast('Émetteur enregistré'); await viewAdmin(main); } catch (err) { showError(err); }
+    }, 'primary')));
 }

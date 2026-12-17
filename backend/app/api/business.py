@@ -11,16 +11,18 @@ import datetime as dt
 import io
 import json
 from typing import Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 from app.core.audit import audit
 from app.core.csvsafe import csv_cell
 from app.core.db import connect
 from app.core.security import client_ip, need
-from app.services import catalogue, clients, contrats, ecarts
+from app.services import catalogue, clients, contrats, documents, ecarts, pdf
 
 router = APIRouter(tags=["métier"])
 
@@ -308,6 +310,7 @@ def contrats_get(cid: int, s: dict = need("contrats.read")):
         c = contrats.get(con, cid)
         if c["brouillon"]:
             c["brouillon"]["problemes"] = contrats.problems(con, c["brouillon"]["lignes"])
+        c["documents"] = documents.list_for(con, cid)
         return {"contrat": c}
 
 
@@ -345,8 +348,10 @@ def contrats_delete_draft(vid: int, request: Request, s: dict = need("contrats.w
     """Supprime un brouillon (et le contrat s'il n'a jamais été en vigueur)."""
     with connect() as con:
         out = contrats.delete_draft(con, vid)
-        audit(con, s["username"], client_ip(request), "contrats.version.delete", version_id=vid, **out)
-        return out
+        fichiers = out.pop("fichiers")
+        audit(con, s["username"], client_ip(request), "contrats.version.delete", version_id=vid, documents=len(fichiers), **out)
+    documents.remove_files(fichiers)     # après validation : la clé de chaque document est déjà détruite avec sa ligne
+    return out
 
 
 @router.post("/api/contrats/{cid}/resilier")
@@ -356,3 +361,89 @@ def contrats_terminate(cid: int, body: Resiliation, request: Request, s: dict = 
         c = contrats.terminate(con, s["username"], cid, body.model_dump())
         audit(con, s["username"], client_ip(request), "contrats.resiliation", contrat=c["reference"], date=c["date_resiliation"])
         return {"contrat": c}
+
+
+# ---------------------------------------------------------------- documents des contrats (PDF signés, annexes, PDF généré)
+def _pdf_response(data: bytes, nom: str) -> Response:
+    """PDF servi en téléchargement, jamais affiché dans la page (aucun rendu dans l'origine de SCOPE)."""
+    ascii_nom = "".join(c if c.isascii() and (c.isalnum() or c in "._- ") else "_" for c in nom)
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f"attachment; filename=\"{ascii_nom}\"; filename*=UTF-8''{quote(nom)}",
+        "Content-Security-Policy": "default-src 'none'; sandbox", "X-Download-Options": "noopen"})
+
+
+class Ecart(Strict):
+    motif: str = Field(max_length=500)
+
+
+def _depot(user: str, ip: str, vid: int, meta: dict, data: bytes) -> dict:
+    with connect() as con:              # validation complète avant toute écriture
+        ok = documents.validate_meta(con, vid, meta)
+    documents.check_pdf(data)
+    fichier, key = documents.encrypt_to_disk(data)
+    try:
+        with connect() as con:
+            ok = documents.validate_meta(con, vid, meta)     # revalidé dans la transaction d'écriture
+            d = documents.insert(con, user, ok, data, fichier, key)
+            audit(con, user, ip, "contrats.document.depot", document_id=d["id"], contrat_id=d["contrat_id"], version_id=vid,
+                  nature=d["nature"], taille=d["taille"], sha256=d["sha256"])
+    except BaseException:
+        documents.remove_files([fichier])
+        raise
+    return d
+
+
+@router.post("/api/contrats/versions/{vid}/documents")
+async def contrats_document_upload(vid: int, request: Request,
+                                   nature: str = Query(max_length=20), nom: str = Query("document.pdf", max_length=255),
+                                   date_signature: str | None = Query(None, max_length=10), note: str = Query("", max_length=500),
+                                   s: dict = need("contrats.write")):
+    """Dépose un PDF (corps brut ``application/pdf``, 20 Mo au plus) sur une version de contrat : contrat ou avenant
+    signé, annexe, autre pièce. Chiffré sur le volume ; empreinte SHA-256 gardée."""
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/pdf":
+        raise catalogue.CatalogueError("Corps attendu : application/pdf", 415)
+    data = await request.body()
+    meta = {"nature": nature, "nom": nom, "date_signature": date_signature, "note": note}
+    d = await run_in_threadpool(_depot, s["username"], client_ip(request), vid, meta, data)
+    return {"document": d}
+
+
+@router.get("/api/contrats/documents/{did}/fichier")
+def contrats_document_download(did: int, request: Request, s: dict = need("contrats.read")):
+    """Télécharge un document : déchiffré, empreinte revérifiée ; chaque téléchargement est journalisé."""
+    with connect() as con:
+        d, data = documents.read(con, did)
+        audit(con, s["username"], client_ip(request), "contrats.document.lecture", document_id=did, contrat_id=d["contrat_id"])
+    return _pdf_response(data, d["nom"])
+
+
+@router.post("/api/contrats/documents/{did}/ecarter")
+def contrats_document_discard(did: int, body: Ecart, request: Request, s: dict = need("contrats.write")):
+    """Écarte un document déposé par erreur : il reste conservé, téléchargeable, et marqué comme écarté."""
+    with connect() as con:
+        d = documents.discard(con, s["username"], did, body.motif)
+        audit(con, s["username"], client_ip(request), "contrats.document.ecart", document_id=did, motif=d["motif_ecart"])
+        return {"document": d}
+
+
+@router.delete("/api/contrats/documents/{did}")
+def contrats_document_delete(did: int, request: Request, s: dict = need("contrats.write")):
+    """Supprime un document d'un brouillon (clé détruite, fichier effacé). Hors brouillon : écarter."""
+    with connect() as con:
+        fichier = documents.delete(con, did)
+        audit(con, s["username"], client_ip(request), "contrats.document.suppression", document_id=did)
+    documents.remove_files([fichier])
+    return {"ok": True}
+
+
+@router.get("/api/contrats/versions/{vid}/pdf")
+def contrats_pdf(vid: int, request: Request, s: dict = need("contrats.read")):
+    """PDF de la version (contrat initial ou avenant) produit à partir des lignes ; filigrane « PROJET » sur un brouillon.
+    Rien n'est stocké : le document signé se dépose ensuite comme pièce de la version."""
+    with connect() as con:
+        v = contrats.get_version(con, vid)
+        c = contrats.get(con, v["contrat_id"])
+        data = pdf.contrat_pdf(con, c, v, s["username"])
+        audit(con, s["username"], client_ip(request), "contrats.pdf", contrat=c["reference"], numero=v["numero"], etat=v["etat"])
+    suffixe = "projet" if v["etat"] == "brouillon" else f"v{v['numero']}"
+    return _pdf_response(data, f"{c['reference'].replace('/', '-')}-{suffixe}.pdf")
