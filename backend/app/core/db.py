@@ -255,7 +255,11 @@ def connect():
 
 def _migrations(con) -> None:
     """Migrations additives et idempotentes (colonnes ajoutées après la première version du schéma)."""
-    return None
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(mesures_instant)")}
+    if "etat" not in cols:          # 0.3.0 : format 2 de Bleuet (état et raison des valeurs à l'instant)
+        con.execute("ALTER TABLE mesures_instant ADD COLUMN etat TEXT")
+    if "raison" not in cols:
+        con.execute("ALTER TABLE mesures_instant ADD COLUMN raison TEXT")
 
 
 def init_db() -> None:

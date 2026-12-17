@@ -32,9 +32,13 @@ from app.core.db import connect, get_setting
 
 log = logging.getLogger("scope.bleuet")
 
-MESURES_JOUR = ("volume_go_jour", "stockage_go", "alertes_recues", "cas_ouverts")
-MESURES_INSTANT = ("postes_couverts",)
-ETATS = {"complet", "partiel", "manquant", "absent"}
+# Format 2 de Bleuet (3.3.1) ; « stockage_go » par jour n'existe qu'au format 1 (devenu une valeur à l'instant)
+MESURES_JOUR = ("volume_go_jour", "evenements", "integrations_actives", "postes_vus", "alertes_recues", "alertes_editeurs",
+                "cas_ouverts", "stockage_go")
+MESURES_INSTANT = ("postes_couverts", "stockage_go", "comptes_actifs", "integrations")
+VERSIONS = (1, 2)                # formats acceptés : 1 (branche scope-mesures d'origine), 2 (Bleuet 3.3.1)
+ETATS = {"complet", "partiel", "manquant", "absent", "non_attribuable"}
+INTEG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 MAX_BYTES = 20 * 1024 * 1024
 TIMEOUT_S = 60
 SYNC_DAYS = 7                    # jours relus à chaque passage (Bleuet recalcule sa fenêtre la nuit)
@@ -165,8 +169,8 @@ def fetch(con, du: str, au: str, transport=None) -> dict:
         data = json.loads(body)
     except ValueError as e:
         raise BleuetError("Réponse de Bleuet illisible (JSON attendu)") from e
-    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("clients"), list):
-        raise BleuetError("Réponse de Bleuet inattendue (version 1 attendue)")
+    if not isinstance(data, dict) or data.get("version") not in VERSIONS or not isinstance(data.get("clients"), list):
+        raise BleuetError("Réponse de Bleuet inattendue (format 1 ou 2 attendu)")
     return data
 
 
@@ -184,15 +188,43 @@ def _num(v) -> str | None:
     return format(d.normalize(), "f")
 
 
+def _counts(d, keylen: int = 40) -> dict:
+    """Répartition reçue (par gravité, par plateforme…) : clés texte bornées, entiers positifs seulement."""
+    if not isinstance(d, dict):
+        return {}
+    return {str(k)[:keylen]: int(v) for k, v in list(d.items())[:30] if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 10**12}
+
+
 def _cell(c) -> tuple[str | None, str, str | None, dict | None]:
     if not isinstance(c, dict):
         return None, "absent", "valeur absente de la réponse", None
     etat = c.get("etat") if c.get("etat") in ETATS else "absent"
     raison = str(c["raison"])[:300] if isinstance(c.get("raison"), str) else None
-    extra = None
-    if isinstance(c.get("par_gravite"), dict):
-        extra = {str(k)[:20]: int(v) for k, v in list(c["par_gravite"].items())[:20] if isinstance(v, int) and not isinstance(v, bool)}
-    return _num(c.get("valeur")), etat, raison, extra
+    extra = {}
+    if "par_gravite" in c:
+        extra["par_gravite"] = _counts(c["par_gravite"], 20)
+    if "par_plateforme" in c:
+        extra["par_plateforme"] = _counts(c["par_plateforme"])
+    if c.get("estime") is True:
+        extra["estime"] = True
+    return _num(c.get("valeur")), etat, raison, extra or None
+
+
+def _instant(m: str, c: dict) -> tuple[str | None, str, str | None, dict]:
+    """Valeur à l'instant : (valeur, état, raison, détail borné). Format 1 : postes couverts sans état (complet si valeur)."""
+    valeur = _num(c.get("valeur"))
+    etat = c.get("etat") if c.get("etat") in ETATS else ("complet" if valeur is not None else "absent")
+    raison = str(c["raison"])[:300] if isinstance(c.get("raison"), str) else None
+    detail: dict = {}
+    if m == "postes_couverts":
+        par = c.get("par_solution") if isinstance(c.get("par_solution"), dict) else {}
+        detail = {"par_solution": {str(k)[:40]: _num(v) for k, v in list(par.items())[:30]}}
+    elif m == "comptes_actifs":
+        detail = {k: _num(c.get(k)) for k in ("active_directory", "entra_id", "jours")}
+    elif m == "integrations":
+        noms = c.get("noms") if isinstance(c.get("noms"), list) else []
+        detail = {"noms": sorted({n for n in noms[:200] if isinstance(n, str) and INTEG_RE.fullmatch(n)})[:150], "jours": _num(c.get("jours"))}
+    return valeur, etat, raison, detail
 
 
 def store(con, data: dict, now: float | None = None) -> dict:
@@ -215,6 +247,8 @@ def store(con, data: dict, now: float | None = None) -> dict:
                 continue
             jours += 1
             for m in MESURES_JOUR:
+                if m not in j and (m == "stockage_go" or data["version"] == 1):
+                    continue                # mesure absente de ce format : rien à ranger (ni « absent » inventé)
                 v, etat, raison, extra = _cell(j.get(m))
                 con.execute("INSERT OR REPLACE INTO mesures(client_id, jour, mesure, valeur, etat, raison, detail, recu_le) VALUES (?,?,?,?,?,?,?,?)",
                             (cid, j["jour"], m, v, etat, raison, json.dumps(extra) if extra else None, now))
@@ -223,11 +257,10 @@ def store(con, data: dict, now: float | None = None) -> dict:
             c = inst.get(m) if isinstance(inst, dict) else None
             if not isinstance(c, dict):
                 continue
-            par = c.get("par_solution") if isinstance(c.get("par_solution"), dict) else {}
-            par = {str(k)[:40]: _num(v) for k, v in list(par.items())[:30]}
+            valeur, etat, raison, detail = _instant(m, c)
             releve = c.get("releve_le") if isinstance(c.get("releve_le"), str) and len(c["releve_le"]) <= 40 else None
-            con.execute("INSERT OR REPLACE INTO mesures_instant(client_id, mesure, valeur, detail, releve_le, recu_le) VALUES (?,?,?,?,?,?)",
-                        (cid, m, _num(c.get("valeur")), json.dumps(par), releve, now))
+            con.execute("INSERT OR REPLACE INTO mesures_instant(client_id, mesure, valeur, detail, releve_le, recu_le, etat, raison) "
+                        "VALUES (?,?,?,?,?,?,?,?)", (cid, m, valeur, json.dumps(detail, ensure_ascii=False), releve, now, etat, raison))
     return {"clients": ranges, "inconnus": inconnus, "jours": jours}
 
 

@@ -73,16 +73,27 @@ Une fois la liaison réglée (Administration › Liaison avec Bleuet : adresse, 
 « Mesures pour SCOPE », AC privée), SCOPE lit chaque jour les 7 derniers jours clos de ses clients. La fiche d'un client
 montre les mesures par jour et, pour chaque paramètre de contrat lié à une mesure, l'écart entre souscrit et mesuré :
 
-| Mesure du catalogue | Mesure lue chez Bleuet | Valeur comparée |
+| Mesure du catalogue | Mesure lue chez Bleuet (format 2, Bleuet 3.3.1) | Valeur comparée |
 |---|---|---|
-| Volumétrie ingérée | Go/jour (croissance des index entre deux relevés de nuit) | moyenne des jours mesurés sur 30 jours |
-| Stockage occupé | Go stockés | dernier jour mesuré |
-| Postes couverts | agents EDR vus récemment | valeur à l'instant |
-| Alertes reçues | alertes Elastic du jour | total ramené à 30 jours |
+| Volumétrie ingérée | Go/jour **estimés** (taille des types de message collectés) | moyenne des jours mesurés sur 30 jours |
+| Événements collectés | événements du jour, tous périmètres Elastic | moyenne des jours mesurés |
+| Intégrations actives | intégrations actives sur les 7 derniers jours | valeur à l'instant |
+| Hôtes surveillés (postes vus) | postes ayant envoyé un événement dans la journée | maximum des jours mesurés |
+| Comptes surveillés | comptes AD et Entra ID vus sur 30 jours (Entités) | valeur à l'instant |
+| Stockage occupé | Go stockés (dernier relevé de la Collecte) | valeur à l'instant |
+| Postes couverts | agents EDR vus récemment (section Plateformes) | valeur à l'instant |
+| Alertes reçues (Elastic) | alertes Elastic du jour | total ramené à 30 jours |
+| Alertes des plateformes d'éditeurs | alertes CrowdStrike, Vision One… du jour (90 jours gardés par Bleuet) | total ramené à 30 jours |
 | Incidents traités | cas DFIR-IRIS ouverts | total ramené à 30 jours |
 
-Au-delà de la tolérance du paramètre, l'écart est un **dépassement**. Hôtes, comptes, agents, temps de traitement et
-astreinte ne sont pas encore fournis par Bleuet : « non mesuré ». Une valeur inconnue n'est jamais remplacée par 0.
+Au-delà de la tolérance du paramètre, l'écart est un **dépassement**. Agents de collecte, temps de traitement et
+astreinte ne sont pas encore fournis par Bleuet : « non mesuré ». Une valeur inconnue n'est jamais remplacée par 0. Un
+client cloisonné par `organization.id` seul sur une infrastructure mutualisée n'a ni Go/jour ni stockage : « non
+attribuable ». La fiche client montre aussi la liste des intégrations raccordées (noms seulement).
+
+SCOPE accepte les deux formats de Bleuet : le format 1 (branche `scope-mesures` d'origine) et le format 2 (branche
+`scope-mesures-3`, Bleuet 3.3.1), qui ne lit que ce que Bleuet relève déjà pour ses propres modules (aucune requête de
+plus vers Elasticsearch).
 
 ## Sorties
 

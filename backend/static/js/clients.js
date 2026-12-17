@@ -66,7 +66,7 @@ async function mesuresSection(id) {
   let r;
   try { r = await api(`/api/clients/${id}/mesures?jours=30`); } catch (e) { return h('section', { class: 'card' }, h('h2', { text: 'Mesures de Bleuet' }), h('p', { class: 'warn', text: e.message })); }
   const m = r.mesures;
-  const p = m.instantane.postes_couverts;
+  const inst = m.instantane;
   return h('section', { class: 'card stack' }, h('h2', { text: 'Mesures de Bleuet (30 derniers jours)' }),
     h('h3', { text: 'Souscrit et mesuré' }),
     table([
@@ -76,19 +76,55 @@ async function mesuresSection(id) {
       ['Tolérance', (e) => (e.tolerance_pct == null ? '' : `${e.tolerance_pct} %`)],
       ['État', (e) => badge(...ETAT_ECART[e.etat])], ['Base', (e) => h('span', { class: 'small', text: e.base || '' })],
     ], r.ecarts, { empty: 'Aucun paramètre lié à une mesure de Bleuet dans les contrats en vigueur.' }),
-    h('p', { class: 'small', text: p ? `Postes couverts à l\u2019instant : ${num(p.valeur)} (relevé ${p.releve_le || 'inconnu'})` : 'Postes couverts : non relevés.' }),
+    h('h3', { text: 'À l\u2019instant' }),
+    instantView(inst),
     h('h3', { text: 'Par jour' }),
     table([
       ['Jour', (j) => j.jour],
-      ['Go/jour', (j) => cellM(j.volume_go_jour)], ['Stockage (Go)', (j) => cellM(j.stockage_go)],
-      ['Alertes', (j) => cellM(j.alertes_recues)], ['Cas ouverts', (j) => cellM(j.cas_ouverts)],
+      ['Go/jour (estimé)', (j) => cellM(j.volume_go_jour)], ['Événements', (j) => cellM(j.evenements)],
+      ['Intégrations', (j) => cellM(j.integrations_actives)], ['Postes vus', (j) => cellM(j.postes_vus)],
+      ['Alertes Elastic', (j) => cellM(j.alertes_recues)], ['Alertes éditeurs', (j) => cellM(j.alertes_editeurs, parPlateforme)],
+      ['Cas ouverts', (j) => cellM(j.cas_ouverts)],
     ], m.jours, { empty: 'Aucune mesure reçue de Bleuet pour ce client.' }));
 }
 
-function cellM(c) {
+const ETAT_INST = { non_attribuable: 'non attribuable', absent: 'non relevé', manquant: 'non disponible', partiel: 'partiel' };
+
+function instantView(inst) {
+  const v = (c, unit = '') => {
+    if (!c) return 'non relevé';
+    if (c.valeur == null) return ETAT_INST[c.etat] || 'non relevé';
+    return `${num(c.valeur, unit)}${c.etat === 'partiel' ? ' (partiel)' : ''}`;
+  };
+  const p = inst.postes_couverts;
+  const solutions = p && p.detail && p.detail.par_solution ? Object.entries(p.detail.par_solution).map(([k, n]) => `${k} : ${num(n)}`).join(' · ') : '';
+  const cpt = inst.comptes_actifs;
+  const d = cpt && cpt.detail ? cpt.detail : {};
+  const integ = inst.integrations;
+  const noms = integ && integ.detail && Array.isArray(integ.detail.noms) ? integ.detail.noms : [];
+  const titre = (c) => (c && c.raison ? c.raison : '');
+  return h('div', { class: 'stack' },
+    h('div', { class: 'totaux' },
+      h('div', { title: titre(inst.stockage_go) }, h('span', { text: 'Stockage' }), h('strong', { text: v(inst.stockage_go, ' Go') })),
+      h('div', { title: solutions }, h('span', { text: 'Postes couverts (EDR)' }), h('strong', { text: v(p) })),
+      h('div', { title: titre(cpt) }, h('span', { text: 'Comptes actifs (30 j)' }), h('strong', { text: v(cpt) })),
+      h('div', { title: titre(integ) }, h('span', { text: 'Intégrations (7 j)' }), h('strong', { text: v(integ) }))),
+    h('p', { class: 'small', text: [solutions ? `EDR : ${solutions}` : null,
+      cpt && cpt.valeur != null ? `Comptes : ${num(d.active_directory)} Active Directory, ${num(d.entra_id)} Entra ID` : null,
+      p && p.releve_le ? `inventaire EDR relevé le ${p.releve_le.slice(0, 10)}` : null].filter(Boolean).join(' · ') || '' }),
+    noms.length ? h('details', {}, h('summary', { text: `Intégrations raccordées (${noms.length})` }),
+      h('p', { class: 'small', text: noms.join(', ') })) : null);
+}
+
+const parPlateforme = (c) => (c.detail && c.detail.par_plateforme ? Object.entries(c.detail.par_plateforme).map(([k, n]) => `${k} : ${n}`).join(' · ') : '');
+
+function cellM(c, detail) {
   if (!c) return '—';
-  if (c.valeur == null) return h('span', { class: 'small', title: c.raison || '', text: c.etat === 'absent' ? 'non calculé' : c.etat });
-  return h('span', { title: c.raison || '' }, num(c.valeur), c.etat === 'partiel' ? ' (partiel)' : '');
+  if (c.valeur == null) {
+    return h('span', { class: 'small', title: c.raison || '', text: { absent: 'non calculé', non_attribuable: 'non attribuable' }[c.etat] || c.etat });
+  }
+  const t = [c.raison, detail ? detail(c) : null].filter(Boolean).join(' — ');
+  return h('span', { title: t }, num(c.valeur), c.etat === 'partiel' ? ' (partiel)' : '');
 }
 
 export function newContract(client) {

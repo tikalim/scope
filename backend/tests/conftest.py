@@ -29,7 +29,7 @@ config.reload()
 crypto.reset()
 
 PASSWORD = "Mot-de-passe-de-test-42!"
-TABLES = ["contrat_documents", "contrat_lignes", "contrat_versions", "contrats", "offre_versions", "offres", "clients", "sessions", "audit", "users", "settings"]
+TABLES = ["mesures", "mesures_instant", "contrat_documents", "contrat_lignes", "contrat_versions", "contrats", "offre_versions", "offres", "clients", "sessions", "audit", "users", "settings"]
 
 
 def _wipe() -> None:

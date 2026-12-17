@@ -8,6 +8,11 @@
 - **Dépôt des PDF** signés et des annexes sur une version : chiffrés sur le volume (clé propre à chaque document,
   elle-même chiffrée par la clé maître), empreinte SHA-256 revérifiée à chaque lecture, 20 Mo au plus, téléchargement
   journalisé. Ajout seul : hors brouillon, un document s'écarte avec un motif, il ne s'efface pas.
+- **Mesures de Bleuet rafraîchies** (format 2, Bleuet 3.3.1) : Go/jour estimés, événements collectés, intégrations
+  actives, postes vus, alertes Elastic par gravité et **alertes des plateformes d'éditeurs** par plateforme, cas ; à
+  l'instant : stockage, postes couverts, **comptes actifs** (Active Directory, Entra ID), **intégrations raccordées**.
+  Nouvelles mesures liables au catalogue (événements, intégrations actives, alertes des éditeurs ; hôtes et comptes
+  désormais mesurés) ; état « non attribuable » ; le format 1 reste accepté.
 - Limite de corps portée à 21 Mo pour la seule route de dépôt (application et Caddy).
 - Nouvelle dépendance : ReportLab 5.1.3 (BSD), avec Pillow et charset-normalizer.
 

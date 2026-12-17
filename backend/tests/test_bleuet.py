@@ -72,8 +72,9 @@ def test_releve_range_les_mesures_et_ignore_les_inconnus(configured):
         inst = con.execute("SELECT * FROM mesures_instant").fetchone()
     assert rows["volume_go_jour"]["valeur"] == "40.25" and rows["stockage_go"]["valeur"] == "812.5"
     assert rows["cas_ouverts"]["valeur"] is None and rows["cas_ouverts"]["etat"] == "absent"
-    assert json.loads(rows["alertes_recues"]["detail"]) == {"high": 10, "low": 2}
-    assert inst["valeur"] == "900" and json.loads(inst["detail"]) == {"visionone": "900"}
+    assert json.loads(rows["alertes_recues"]["detail"]) == {"par_gravite": {"high": 10, "low": 2}}
+    assert "evenements" not in rows                                         # format 1 : mesure absente, rien d'inventé
+    assert inst["valeur"] == "900" and json.loads(inst["detail"]) == {"par_solution": {"visionone": "900"}} and inst["etat"] == "complet"
     # Nouvelle lecture du même jour : remplace (Bleuet recalcule ses jours)
     p = payload()
     p["clients"][0]["jours"][0]["volume_go_jour"]["valeur"] = 41
@@ -88,7 +89,7 @@ def test_releve_range_les_mesures_et_ignore_les_inconnus(configured):
     (302, b"", {"location": "https://ailleurs.example"}, "redirection"),
     (500, {}, None, "500"),
     (200, b"<html>", None, "illisible"),
-    (200, {"version": 2, "clients": []}, None, "version 1"),
+    (200, {"version": 3, "clients": []}, None, "format 1 ou 2"),
 ])
 def test_reponses_refusees(configured, status, body, headers, msg):
     etat = bleuet.sync(7, transport=transport(status, body, headers), now=NOW)
@@ -133,14 +134,15 @@ def test_ecarts_souscrit_mesure(configured, as_role):
     _, soc_v = make_offre(fin, code="soc", champs=[
         {"code": "volume", "libelle": "Volume", "type": "decimal", "unite": "Go/jour", "quantite_tarifee": True, "mesure": "volume_go_jour", "ecart_pct": 10},
         {"code": "postes", "libelle": "Postes", "type": "entier", "mesure": "postes_couverts", "ecart_pct": 20},
-        {"code": "hotes", "libelle": "Hôtes", "type": "entier", "mesure": "actifs_hotes"}],
+        {"code": "hotes", "libelle": "Hôtes", "type": "entier", "mesure": "actifs_hotes"},
+        {"code": "agents", "libelle": "Agents", "type": "entier", "mesure": "agents"}],
         tarif={"mode": "unitaire", "periodicite": "mensuel", "prix_cents": 100})
     com = as_role("commerce")
     cid = com.get("/api/clients").json()["clients"][0]["id"]
     c = com.post("/api/contrats", json={"client_id": cid, "reference": "CT-ECART"}).json()["contrat"]
     vid = c["brouillon"]["id"]
     assert com.put(f"/api/contrats/versions/{vid}", json={"date_debut": "2026-01-01", "lignes": [
-        {"offre_version_id": soc_v, "params": {"volume": "35", "postes": 1000, "hotes": 50}}]}).status_code == 200
+        {"offre_version_id": soc_v, "params": {"volume": "35", "postes": 1000, "hotes": 50, "agents": 10}}]}).status_code == 200
     assert com.post(f"/api/contrats/versions/{vid}/vigueur").status_code == 200
     import datetime as dt
     today = dt.date.today()
@@ -154,7 +156,8 @@ def test_ecarts_souscrit_mesure(configured, as_role):
     e = {x["parametre"]: x for x in r.json()["ecarts"]}
     assert e["Volume"]["mesure_valeur"] == "40.00" and e["Volume"]["ecart_pct"] == "14.3" and e["Volume"]["etat"] == "depassement"
     assert e["Postes"]["mesure_valeur"] == "900.00" and e["Postes"]["etat"] == "conforme"           # −10 % : sous la tolérance
-    assert e["Hôtes"]["etat"] == "non_mesure" and "pas encore fournie" in e["Hôtes"]["base"]
+    assert e["Hôtes"]["etat"] == "non_mesure" and e["Hôtes"]["base"] == "aucun jour mesuré sur la période"    # format 1 : pas de postes vus
+    assert e["Agents"]["etat"] == "non_mesure" and "pas encore fournie" in e["Agents"]["base"]
     assert len(r.json()["mesures"]["jours"]) == 2
 
 
@@ -164,3 +167,59 @@ def test_droits(configured, as_role):
     assert op.post("/api/admin/bleuet/releve").status_code == 403
     cid = op.get("/api/clients").json()["clients"][0]["id"]
     assert op.get(f"/api/clients/{cid}/mesures").status_code == 200
+
+
+def payload_v2(today):
+    import datetime as dt
+    def jour(d, go, vus, ev_cs):
+        return {"jour": (today - dt.timedelta(days=d)).isoformat(),
+                "volume_go_jour": {"valeur": go, "etat": "complet", "raison": None, "estime": True},
+                "evenements": {"valeur": 1_200_000, "etat": "complet", "raison": None},
+                "integrations_actives": {"valeur": 4, "etat": "complet", "raison": None},
+                "postes_vus": {"valeur": vus, "etat": "partiel", "raison": "jour incomplet dans Bleuet"},
+                "alertes_recues": {"valeur": 3, "etat": "complet", "raison": None, "par_gravite": {"high": 3}},
+                "alertes_editeurs": {"valeur": ev_cs, "etat": "complet", "raison": None, "par_plateforme": {"CrowdStrike": ev_cs, "Vision One": 0}},
+                "cas_ouverts": {"valeur": 1, "etat": "complet", "raison": None}}
+    return {"version": 2, "clients": [{"id_client": "client_fictif", "namespaces": ["client_fictif"],
+                                       "jours": [jour(1, 20, 55, 4), jour(2, 30, 60, 2)],
+                                       "instantane": {
+                                           "stockage_go": {"valeur": None, "etat": "non_attribuable", "raison": "non attribuable : client cloisonné"},
+                                           "postes_couverts": {"valeur": 120, "par_solution": {"crowdstrike": 120}, "releve_le": "2026-12-16T02:00:00+00:00"},
+                                           "comptes_actifs": {"valeur": 310, "etat": "complet", "active_directory": 300, "entra_id": 10, "jours": 30},
+                                           "integrations": {"valeur": 3, "etat": "complet", "noms": ["windows", "fortinet_fortigate", "<script>", "system"],
+                                                            "jours": 7}}}]}
+
+
+def test_format_2_nouvelles_mesures_et_ecarts(configured, as_role):
+    import datetime as dt
+    today = dt.date.today()
+    fin = as_role("finance")
+    _, soc_v = make_offre(fin, code="soc2", champs=[
+        {"code": "hotes", "libelle": "Hôtes", "type": "entier", "mesure": "actifs_hotes", "ecart_pct": 5},
+        {"code": "comptes", "libelle": "Comptes", "type": "entier", "mesure": "actifs_comptes", "ecart_pct": 10},
+        {"code": "edit", "libelle": "Alertes éditeurs", "type": "entier", "mesure": "alertes_editeurs", "ecart_pct": 10},
+        {"code": "stock", "libelle": "Stockage", "type": "decimal", "mesure": "stockage_go"},
+        {"code": "integ", "libelle": "Intégrations", "type": "entier", "mesure": "integrations_actives", "ecart_pct": 0}],
+        tarif={"mode": "forfait", "periodicite": "mensuel", "prix_cents": 100})
+    com = as_role("commerce")
+    cid = com.get("/api/clients").json()["clients"][0]["id"]
+    c = com.post("/api/contrats", json={"client_id": cid, "reference": "CT-V2"}).json()["contrat"]
+    vid = c["brouillon"]["id"]
+    assert com.put(f"/api/contrats/versions/{vid}", json={"date_debut": "2026-01-01", "lignes": [
+        {"offre_version_id": soc_v, "params": {"hotes": 50, "comptes": 300, "edit": 100, "stock": "500", "integ": 3}}]}).status_code == 200
+    assert com.post(f"/api/contrats/versions/{vid}/vigueur").status_code == 200
+    etat = bleuet.sync(7, transport=transport(body=payload_v2(today)))
+    assert etat["erreur"] is None and etat["jours"] == 2
+    with connect() as con:
+        inst = {r["mesure"]: r for r in con.execute("SELECT * FROM mesures_instant")}
+        rows = con.execute("SELECT * FROM mesures WHERE mesure = 'alertes_editeurs' ORDER BY jour").fetchall()
+    assert json.loads(inst["integrations"]["detail"])["noms"] == ["fortinet_fortigate", "system", "windows"]    # nom hostile écarté
+    assert inst["stockage_go"]["etat"] == "non_attribuable" and inst["stockage_go"]["valeur"] is None
+    assert json.loads(rows[0]["detail"]) == {"par_plateforme": {"CrowdStrike": 2, "Vision One": 0}}
+    r = com.get(f"/api/clients/{cid}/mesures").json()
+    e = {x["parametre"]: x for x in r["ecarts"]}
+    assert e["Hôtes"]["mesure_valeur"] == "60.00" and e["Hôtes"]["etat"] == "depassement" and "maximum" in e["Hôtes"]["base"]
+    assert e["Comptes"]["mesure_valeur"] == "310.00" and e["Comptes"]["etat"] == "conforme"
+    assert e["Alertes éditeurs"]["mesure_valeur"] == "90.00" and e["Alertes éditeurs"]["etat"] == "conforme"      # 6 sur 2 jours → 90 / 30 j
+    assert e["Stockage"]["etat"] == "non_mesure" and "non attribuable" in e["Stockage"]["base"]
+    assert e["Intégrations"]["mesure_valeur"] == "3.00" and e["Intégrations"]["etat"] == "conforme"
